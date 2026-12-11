@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PillPop" />
+  <title>PillPop — Daily Health & Couple Missions</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar" id="top-bar">
+      <div class="brand-group">
+        <div class="app-logo" id="header-avatar" aria-hidden="true">M</div>
+        <div>
+          <h1 class="greeting" id="header-greeting">PillPop</h1>
+          <div class="rank-line" id="header-rank">Level 1 · Wellness Rookie</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="couple-pill" id="btn-open-couple" title="Couple & Sync" aria-label="Couple & Sync">
+          <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span class="sync-dot local" id="sync-dot"></span>
+        </button>
+        <button class="streak-pill" id="btn-streak-info" title="Daily streak">
+          <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12.8 2.4c.5 2.7-.6 4.7-2.2 6.4-1.3 1.4-2.1 2.7-2.1 4.4 0 1.9 1.5 3.4 3.5 3.4s3.5-1.5 3.5-3.4c0-1.1-.4-2.1-1.1-2.9 2.8 1.2 4.6 3.9 4.6 6.9 0 3.9-3.1 6.8-7 6.8s-7-2.9-7-6.8c0-3.4 2.1-6.5 4.4-9.1 1.4-1.6 2.7-3.4 3.4-5.7z"/>
+          </svg>
+          <span id="header-streak">0</span>
+        </button>
+        <button class="icon-btn" id="btn-open-settings" aria-label="Settings" title="Settings">
+          <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable View -->
+    <main class="main-content" id="main-content">
+      <!-- Views rendered dynamically by src/app.js -->
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" id="tab-bar" aria-label="Primary Navigation">
+      <button class="tab-item active" data-tab="today">
+        <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-4.5-9-9.5C1.5 7.5 4.2 4 7.8 4c2 0 3.5 1.1 4.2 2.4C12.7 5.1 14.2 4 16.2 4 19.8 4 22.5 7.5 21 11.5c-2 5-9 9.5-9 9.5z"/>
+        </svg>
+        <span class="tab-label">Summary</span>
+      </button>
+      <button class="tab-item" data-tab="water">
+        <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+        </svg>
+        <span class="tab-label">Water</span>
+      </button>
+      <button class="tab-item" data-tab="sport">
+        <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        <span class="tab-label">Activity</span>
+      </button>
+      <button class="tab-item" data-tab="missions">
+        <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+        </svg>
+        <span class="tab-label">Chat</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Modal Container -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet" id="modal-sheet"></div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

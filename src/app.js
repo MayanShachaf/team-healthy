@@ -1,0 +1,3371 @@
+import { MISSION_CATEGORIES, ACTION_TYPES, pickRandomMission } from './missions.js';
+import { compressImageFile, VoiceNoteRecorder, HeartCatchGame } from './mission-tools.js';
+import {
+  PILL_TYPES,
+  SPORTS,
+  THEMES,
+  AVATARS,
+  loadSession,
+  saveSession,
+  createPillItem,
+  createMember,
+  createCoupleDoc,
+  normalizeCoupleDoc,
+  getPartner,
+  ensureMemberDay,
+  getScheduledDoses,
+  getDateKey,
+  getLast7Days,
+  getMemberScoreBreakdown,
+  getMemberTotalXp,
+  getRankInfo,
+  getMemberStreak,
+  getWeeklySportSummary,
+  assignMissionToDose,
+  formatWaterVolume,
+  formatTimeNow,
+  getCountdownText,
+  parseTimeToMinutes
+} from './state.js';
+import {
+  generateCoupleCode,
+  normalizeCoupleCode,
+  createOrUpdateCoupleRoom,
+  fetchCoupleRoom,
+  subscribeCoupleRoom,
+  stopCoupleSubscription,
+  isFirebaseConfigured,
+  getSavedFirebaseConfig,
+  saveFirebaseConfig
+} from './firebase.js';
+import {
+  playPillPop,
+  playMissionFanfare,
+  playWaterDrop,
+  playSportChime
+} from './sound.js';
+import { launchConfetti } from './confetti.js';
+import { downloadPillCalendar } from './calendar.js';
+
+let session = loadSession(); // { userId, coupleCode } | null
+let couple = null;
+let syncStatus = isFirebaseConfigured() ? 'firebase' : 'local';
+let currentTab = 'today';
+let toastTimer = null;
+
+// Onboarding form state
+const urlCoupleCode = normalizeCoupleCode(
+  new URLSearchParams(window.location.search).get('couple') || ''
+);
+let onboardingState = {
+  avatar: urlCoupleCode ? '🧑' : '👩',
+  takesPills: Boolean(urlCoupleCode),
+  mode: urlCoupleCode ? 'join' : 'create',
+  joinCode: urlCoupleCode
+};
+
+// Add Pill modal temp state
+let pillDraftState = {
+  type: 'vitamin',
+  freq: 1
+};
+
+// Active in-app Mission composer state
+let missionDraft = null;
+let pillTakeDraft = null; // { doseKey, doseInfo, photoDataUrl }
+let snoozedDoses = {}; // { [doseKey]: timestampUntil }
+let activeRecorder = null;
+let activeGame = null;
+
+const topBarEl = document.getElementById('top-bar');
+const tabBarEl = document.getElementById('tab-bar');
+const mainEl = document.getElementById('main-content');
+const avatarEl = document.getElementById('header-avatar');
+const greetingEl = document.getElementById('header-greeting');
+const rankEl = document.getElementById('header-rank');
+const streakEl = document.getElementById('header-streak');
+const syncDotEl = document.getElementById('sync-dot');
+const toastEl = document.getElementById('toast');
+const modalBackdrop = document.getElementById('modal-backdrop');
+const modalSheet = document.getElementById('modal-sheet');
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getMe() {
+  if (!couple || !session) return null;
+  return couple.members?.[session.userId] || null;
+}
+
+function applyTheme(themeId = 'blue') {
+  const t = THEMES.find((x) => x.id === themeId) || THEMES[0];
+  const root = document.documentElement;
+  root.style.setProperty('--pink', t.primary);
+  root.style.setProperty('--pink-dark', t.dark);
+  root.style.setProperty('--pink-soft', t.soft);
+}
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove('show');
+  }, 2600);
+}
+
+function updateSyncIndicator() {
+  syncDotEl.className = `sync-dot ${syncStatus}`;
+}
+
+async function persistCouple() {
+  if (!couple || !session) return;
+  const me = getMe();
+  if (me) me.lastActiveAt = Date.now();
+  couple.updatedAt = Date.now();
+  const res = await createOrUpdateCoupleRoom(session.coupleCode, couple);
+  syncStatus = res.mode;
+  updateSyncIndicator();
+}
+
+function commitAndRender() {
+  renderApp();
+  persistCouple();
+}
+
+function getTimeGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Hey';
+  return 'Good evening';
+}
+
+function getScoreHeadline(score) {
+  if (score >= 100) return 'Superstar Day! 🌟';
+  if (score >= 75) return 'Crushing it today! 💪💕';
+  if (score >= 45) return 'Awesome momentum! ✨';
+  if (score > 0) return 'Great start — keep going! 🌈';
+  return 'Ready for today’s goals? ✨';
+}
+
+/* ---------- STARTUP & REAL-TIME SYNC ---------- */
+
+async function startSessionSync() {
+  if (!session) {
+    applyTheme('coral');
+    renderApp();
+    return;
+  }
+
+  const loaded = await fetchCoupleRoom(session.coupleCode);
+  if (loaded && loaded.members?.[session.userId]) {
+    couple = normalizeCoupleDoc(loaded);
+  } else {
+    session = null;
+    saveSession(null);
+    couple = null;
+    applyTheme('coral');
+    renderApp();
+    return;
+  }
+
+  renderApp();
+
+  await subscribeCoupleRoom(
+    session.coupleCode,
+    (incoming) => {
+      if (!incoming) return;
+      const normalized = normalizeCoupleDoc(incoming);
+      if (normalized.members?.[session.userId]) {
+        couple = normalized;
+        renderApp();
+      }
+    },
+    (status) => {
+      syncStatus = status;
+      updateSyncIndicator();
+    }
+  );
+}
+
+/* ---------- RENDER ROUTER ---------- */
+
+function renderApp() {
+  const me = getMe();
+  if (!session || !couple || !me) {
+    topBarEl.classList.add('hidden');
+    tabBarEl.classList.add('hidden');
+    applyTheme('coral');
+    renderOnboarding();
+    return;
+  }
+
+  applyTheme(me.theme);
+  topBarEl.classList.remove('hidden');
+  tabBarEl.classList.remove('hidden');
+  renderHeader(me);
+  renderCurrentTab(me);
+}
+
+function renderHeader(me) {
+  avatarEl.textContent = me.avatar || (me.name ? me.name[0].toUpperCase() : 'P');
+  greetingEl.textContent = `${getTimeGreeting()}, ${me.name}`;
+
+  const xp = getMemberTotalXp(me);
+  const rank = getRankInfo(xp);
+  rankEl.textContent = `Level ${rank.current.level} · ${rank.current.title} · ${xp} XP`;
+
+  streakEl.textContent = String(getMemberStreak(me));
+  updateSyncIndicator();
+}
+
+/* ---------- ONBOARDING & PAIRING ---------- */
+
+function renderOnboarding() {
+  const fbReady = isFirebaseConfigured();
+  const avatarChips = AVATARS.slice(0, 8)
+    .map(
+      (av) => `
+      <button type="button" class="chip ${onboardingState.avatar === av ? 'selected' : ''}" data-onboard-avatar="${av}">
+        ${av}
+      </button>
+    `
+    )
+    .join('');
+
+  mainEl.innerHTML = `
+    <div class="onboarding-wrap">
+      <div class="onboarding-hero">
+        <div class="onboarding-hero-emoji">💊💕</div>
+        <h2>Welcome to PillPop!</h2>
+        <p>Track pills, vitamins, couple missions, water & weekly sports — built for any routine.</p>
+      </div>
+
+      <form class="card form-stack" id="form-onboarding">
+        <div class="field">
+          <label>Your Name / Nickname</label>
+          <input type="text" name="name" id="onboard-name" placeholder="e.g. Maya or Alex" maxlength="24" required />
+        </div>
+
+        <div class="field">
+          <label>Pick Your Avatar</label>
+          <div class="chip-row">${avatarChips}</div>
+        </div>
+
+        <div class="field">
+          <label>Do you take pills or vitamins?</label>
+          <div class="role-grid">
+            <button type="button" class="role-card ${onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="yes">
+              <div class="role-card-emoji">💊</div>
+              <div class="role-card-title">Yes, track pills</div>
+              <div class="role-card-sub">Add 1 or many pills/vitamins + unlock missions</div>
+            </button>
+            <button type="button" class="role-card ${!onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="no">
+              <div class="role-card-emoji">💌</div>
+              <div class="role-card-title">No pills for me</div>
+              <div class="role-card-sub">Track water & sport + see partner’s missions</div>
+            </button>
+          </div>
+          <div style="font-size:0.72rem;color:var(--ink-muted);font-weight:700;margin-top:5px;">
+            You can add different pill types, vitamins, or turn pills on/off anytime in Settings!
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Connect as a Couple</label>
+          <div class="couple-mode-tabs">
+            <button type="button" class="couple-mode-tab ${onboardingState.mode === 'create' ? 'active' : ''}" data-onboard-mode="create">
+              ✨ Create Couple
+            </button>
+            <button type="button" class="couple-mode-tab ${onboardingState.mode === 'join' ? 'active' : ''}" data-onboard-mode="join">
+              🔗 Join with Code
+            </button>
+          </div>
+        </div>
+
+        ${
+          onboardingState.mode === 'join'
+            ? `<div class="field">
+                 <label>Partner’s 6-Character Couple Code</label>
+                 <input
+                   type="text"
+                   name="joinCode"
+                   value="${esc(onboardingState.joinCode)}"
+                   placeholder="e.g. P4K9MX"
+                   maxlength="8"
+                   style="text-transform:uppercase;letter-spacing:0.12em;text-align:center;font-family:var(--font-display);font-size:1.1rem;"
+                   required
+                 />
+               </div>`
+            : `<div style="font-size:0.78rem;color:var(--ink-soft);font-weight:700;background:#FAF7FC;padding:10px 12px;border-radius:13px;">
+                 We’ll generate a private 6-character <strong>Couple Code</strong> & invite link for your partner to join from their phone!
+               </div>`
+        }
+
+        <button type="submit" class="btn btn-pink btn-full">
+          ${onboardingState.mode === 'join' ? 'Join Couple & Start 💕' : 'Create My Profile & Couple Code 🎉'}
+        </button>
+
+        <button type="button" class="link-btn" style="text-align:center;" data-action="open-firebase-setup">
+          ${fbReady ? '🟢 Firebase Cloud Sync Connected (Edit)' : '☁️ Connect Firebase for Two-Phone Sync'}
+        </button>
+      </form>
+    </div>
+  `;
+}
+
+/* ---------- PARTNER LIVE MISSIONS & STATUS CARD ---------- */
+
+function renderProofContent(proof, compact = false) {
+  if (!proof) return '';
+  const parts = [];
+  if (proof.photoDataUrl) {
+    parts.push(`
+      <img
+        src="${proof.photoDataUrl}"
+        alt="Mission photo"
+        class="feed-photo"
+        style="${compact ? 'max-height:170px;' : ''}"
+        data-action="zoom-photo"
+        data-src="${proof.photoDataUrl}"
+      />
+    `);
+  }
+  if (proof.audioDataUrl) {
+    parts.push(`
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="font-size:0.74rem;font-weight:800;color:var(--ink-soft);">🎙️ Voice Note (${proof.audioDuration || 1}s)</div>
+        <audio class="voice-audio" controls src="${proof.audioDataUrl}"></audio>
+      </div>
+    `);
+  }
+  if (typeof proof.gameScore === 'number') {
+    parts.push(`
+      <div class="feed-game-badge">
+        <span>🎮 Heart Catch Score</span>
+        <span style="color:var(--pink-dark);font-size:1.05rem;">🏆 ${proof.gameScore} pts</span>
+      </div>
+    `);
+  }
+  if (proof.text) {
+    parts.push(`<div class="feed-bubble">“${esc(proof.text)}”</div>`);
+  }
+  return parts.join('');
+}
+
+function renderPartnerSportBlock(partner, pSport) {
+  const sportGoal = Math.max(1, partner.weeklySportGoal || 4);
+  const activeTypes = SPORTS.filter((s) => (pSport.byType[s.id]?.count || 0) > 0);
+  const chipsHtml = activeTypes.length
+    ? activeTypes
+        .map((s) => {
+          const st = pSport.byType[s.id];
+          return `<span class="partner-sport-chip">${s.emoji} ${s.label} · ${st.count}× (${st.minutes}m)</span>`;
+        })
+        .join('')
+    : `<span style="font-size:0.75rem;color:var(--ink-muted);font-weight:500;">No workouts logged yet this week</span>`;
+
+  return `
+    <div class="partner-sport-box">
+      <div class="partner-sport-header">
+        <span>Activity This Week</span>
+        <span style="color:var(--mint-dark);">${pSport.totalSessions} / ${sportGoal} · ${pSport.totalMinutes} min</span>
+      </div>
+      <div class="partner-sport-chips">${chipsHtml}</div>
+    </div>
+  `;
+}
+
+function renderPartnerSection(me, partner) {
+  const todayKey = getDateKey();
+
+  if (!partner) {
+    return `
+      <section class="card partner-card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2 class="card-title">💑 Invite Your Partner</h2>
+          <span class="card-subtitle">${syncStatus === 'firebase' ? '🟢 Live' : '🟡 Local'}</span>
+        </div>
+        <p class="mission-banner-text" style="margin-bottom:10px;">
+          Share this Couple Code with your partner to link both phones — see each other’s progress & pill missions live!
+        </p>
+        <div class="code-box">
+          <span class="code-value">${esc(couple.code)}</span>
+          <button class="btn btn-pink btn-sm" data-action="copy-invite">Copy Link 🔗</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn btn-soft btn-sm" style="flex:1" data-action="open-couple-modal">
+            Couple & Sync
+          </button>
+          <button class="btn btn-lavender btn-sm" style="flex:1" data-action="add-demo-partner">
+            + Test Partner Here
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  const pDay = partner.days?.[todayKey] || { doses: {}, waterGlasses: 0 };
+  const pSport = getWeeklySportSummary(partner);
+  const pScore = getMemberScoreBreakdown(partner, todayKey).totalScore;
+  const pDoses = getScheduledDoses(partner);
+
+  if (pDoses.length > 0) {
+    const badgesHtml = pDoses
+      .map((dose) => {
+        const rec = pDay.doses?.[dose.doseKey];
+        const taken = Boolean(rec?.taken);
+        return `
+          <div class="status-chip ${taken ? 'done' : ''}">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              ${
+                rec?.pillPhotoDataUrl
+                  ? `<img src="${rec.pillPhotoDataUrl}" alt="Pill proof" class="pill-proof-thumb" data-action="zoom-photo" data-src="${rec.pillPhotoDataUrl}" title="Tap to view pill photo proof" />`
+                  : ''
+              }
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dose.emoji} ${esc(dose.pillName)}</span>
+            </div>
+            <span style="flex-shrink:0;margin-left:6px;">${taken ? `✅ ${esc(rec.time || '')}` : `⏳ ${esc(dose.scheduledTime)}`}</span>
+          </div>
+        `;
+      })
+      .join('');
+
+    const todayMissions = pDoses
+      .map((dose) => {
+        const rec = pDay.doses?.[dose.doseKey];
+        if (!rec?.taken || !rec.mission) return null;
+        return {
+          label: `${dose.emoji} ${dose.pillName}`,
+          time: rec.time,
+          done: rec.missionDone,
+          mission: rec.mission,
+          proof: rec.proof || null
+        };
+      })
+      .filter(Boolean);
+
+    const missionsHtml = todayMissions.length
+      ? todayMissions
+          .map(({ label, time, done, mission, proof }) => {
+            const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.sweet;
+            return `
+              <div class="partner-mission-box">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+                  <span class="mission-tag" style="margin:0;background:${cat.bg};color:${cat.color};">
+                    ${label} (${esc(time || '')})
+                  </span>
+                  <span style="font-size:0.76rem;font-weight:800;color:${done ? 'var(--mint-dark)' : 'var(--pink-dark)'};">
+                    ${done ? 'Sent Proof ✅' : 'Active Mission 🎯'}
+                  </span>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;">
+                  <div style="font-size:1.55rem;line-height:1;">${esc(mission.emoji || '💌')}</div>
+                  <div>
+                    <div class="mission-item-title">${esc(mission.title)}</div>
+                    <div class="mission-item-text">${esc(mission.text)}</div>
+                  </div>
+                </div>
+                ${proof ? `<div style="margin-top:9px;display:flex;flex-direction:column;gap:7px;">${renderProofContent(proof, true)}</div>` : ''}
+              </div>
+            `;
+          })
+          .join('')
+      : `<div class="partner-mission-box" style="text-align:center;color:var(--ink-soft);font-size:0.83rem;font-weight:700;">
+           No mission unlocked yet today — as soon as ${esc(partner.name)} takes a pill, you’ll see their mission & proof right here! 💊💌
+         </div>`;
+
+    return `
+      <section class="card partner-card">
+        <div class="partner-header-row">
+          <div class="partner-who">
+            <div class="partner-avatar">${esc(partner.avatar || '🧑')}</div>
+            <div>
+              <h2 class="card-title">${esc(partner.name)}’s Pills & Missions</h2>
+              <div class="card-subtitle">${pScore} pts today · 💧 ${pDay.waterGlasses}/${partner.waterGoalGlasses} · 🏅 ${pSport.totalSessions} this wk</div>
+            </div>
+          </div>
+          <button class="btn btn-pink btn-sm" data-action="send-cheer" title="Send a cute cheer">💕 Cheer</button>
+        </div>
+
+        <div class="partner-pill-badges">${badgesHtml}</div>
+        ${renderPartnerSportBlock(partner, pSport)}
+        ${missionsHtml}
+      </section>
+    `;
+  }
+
+  // Partner doesn't track pills
+  return `
+    <section class="card partner-card">
+      <div class="partner-header-row" style="margin-bottom:4px;">
+        <div class="partner-who">
+          <div class="partner-avatar">${esc(partner.avatar || '👩')}</div>
+          <div>
+            <h2 class="card-title">${esc(partner.name)} Today</h2>
+            <div class="card-subtitle">
+              ${pScore} pts · 💧 ${pDay.waterGlasses}/${partner.waterGoalGlasses} glasses · ${pSport.totalSessions} workouts this wk
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-pink btn-sm" data-action="send-cheer">Cheer</button>
+      </div>
+      ${renderPartnerSportBlock(partner, pSport)}
+    </section>
+  `;
+}
+
+/* ---------- TODAY TAB ---------- */
+
+function renderTodayTab(me) {
+  const todayKey = getDateKey();
+  const day = ensureMemberDay(me, todayKey);
+  const partner = getPartner(couple, me.id);
+  const scheduledDoses = getScheduledDoses(me);
+  const breakdown = getMemberScoreBreakdown(me, todayKey);
+  const score = breakdown.totalScore;
+  const ringPct = Math.min(100, score);
+  const radius = 38;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (ringPct / 100) * circumference;
+
+  const last7 = getLast7Days();
+  const miniWeekHtml = last7
+    .map((d) => {
+      const dd = me.days?.[d.key];
+      let cls = '';
+      let icon = d.dayNum;
+      if (scheduledDoses.length > 0) {
+        const takenN = scheduledDoses.filter((s) => dd?.doses?.[s.doseKey]?.taken).length;
+        cls = takenN === scheduledDoses.length ? 'complete' : takenN > 0 ? 'partial' : '';
+        icon = takenN === scheduledDoses.length ? '★' : takenN > 0 ? '•' : d.dayNum;
+      } else {
+        const wGoal = Math.max(1, me.waterGoalGlasses || 8);
+        const wDone = (dd?.waterGlasses || 0) >= wGoal;
+        const sDone = (me.workouts || []).some((w) => w.dateKey === d.key);
+        cls = wDone && sDone ? 'complete' : wDone || sDone ? 'partial' : '';
+        icon = wDone && sDone ? '★' : wDone || sDone ? '•' : d.dayNum;
+      }
+      return `
+        <div class="mini-day">
+          <span class="mini-day-lbl">${d.label}</span>
+          <div class="mini-day-dot ${cls} ${d.isToday ? 'today' : ''}">${icon}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const latestCheer = (couple.cheers || []).find(
+    (c) => c.fromId !== me.id && Date.now() - (c.timestamp || 0) < 12 * 3600 * 1000
+  );
+  const cheerBannerHtml = latestCheer
+    ? `<div class="cheer-banner">
+         <span>${esc(latestCheer.emoji || '💕')} ${esc(latestCheer.fromName)}: “${esc(latestCheer.text)}”</span>
+         <button class="link-btn" data-action="send-cheer">Send back</button>
+       </div>`
+    : '';
+
+  // Active due-pill reminder banner + active missions + dynamic scheduled pill cards
+  let reminderBannerHtml = '';
+  let activeMissionsHtml = '';
+  let pillsSectionHtml = '';
+
+  if (scheduledDoses.length > 0) {
+    const nowMs = Date.now();
+    const dueDoses = scheduledDoses.filter((dose) => {
+      if (day.doses?.[dose.doseKey]?.taken) return false;
+      if ((snoozedDoses[dose.doseKey] || 0) > nowMs) return false;
+      const cd = getCountdownText(dose.scheduledTime);
+      return cd.status === 'due' || cd.status === 'overdue';
+    });
+
+    if (dueDoses.length > 0) {
+      const firstDue = dueDoses[0];
+      const moreCount = dueDoses.length - 1;
+      reminderBannerHtml = `
+        <section class="reminder-banner">
+          <div class="reminder-banner-top">
+            <div class="reminder-bell">🔔</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#B45309;">
+                Pill Reminder · ${esc(firstDue.scheduledTime)}${moreCount > 0 ? ` (+${moreCount} more)` : ''}
+              </div>
+              <div style="font-family:var(--font-display);font-size:1.02rem;font-weight:700;color:var(--ink);">
+                Time for ${firstDue.emoji} ${esc(firstDue.pillName)}${firstDue.dosage ? ` (${esc(firstDue.dosage)})` : ''}!
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-pink btn-sm" style="flex:1" data-action="take-pill" data-dose="${esc(firstDue.doseKey)}">
+              ${me.requirePillPhoto ? 'Take & Snap Photo 📸' : `Take Now ${firstDue.emoji}`}
+            </button>
+            <button class="btn btn-soft btn-sm" data-action="snooze-dose" data-dose="${esc(firstDue.doseKey)}">
+              ⏰ 15m
+            </button>
+          </div>
+        </section>
+      `;
+    }
+    const activeMissions = scheduledDoses
+      .map((dose) => {
+        const rec = day.doses?.[dose.doseKey];
+        if (rec?.taken && rec.mission && !rec.missionDone) {
+          return { doseKey: dose.doseKey, label: `${dose.emoji} ${dose.pillName}`, mission: rec.mission };
+        }
+        return null;
+      })
+      .filter(Boolean);
+
+    activeMissionsHtml = activeMissions
+      .map(({ doseKey, label, mission }) => {
+        const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.sweet;
+        return `
+          <section class="mission-banner">
+            <div class="mission-banner-top">
+              <div class="mission-banner-emoji">${esc(mission.emoji || '💌')}</div>
+              <div style="flex:1;min-width:0;">
+                <span class="mission-tag" style="background:${cat.bg};color:${cat.color};">
+                  ${label} Mission
+                </span>
+                <h3 class="mission-banner-title">${esc(mission.title)}</h3>
+                <p class="mission-banner-text">${esc(mission.text)}</p>
+              </div>
+            </div>
+            <div class="mission-banner-actions">
+              <button class="btn btn-pink btn-sm" style="flex:1" data-action="view-or-undo-pill" data-dose="${esc(doseKey)}">
+                Do Mission Inside App 💌
+              </button>
+              <button class="btn btn-soft btn-sm" data-action="reroll-pill-mission" data-dose="${esc(doseKey)}">
+                🎲 Swap
+              </button>
+            </div>
+          </section>
+        `;
+      })
+      .join('');
+
+    const doseCardsHtml = scheduledDoses
+      .map((dose) => {
+        const rec = day.doses?.[dose.doseKey] || {};
+        const taken = Boolean(rec.taken);
+        const countdown = getCountdownText(dose.scheduledTime);
+        return `
+          <div class="pill-card ${taken ? 'taken' : ''}">
+            <div class="pill-top">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="pill-emoji-badge">${taken ? '✓' : dose.emoji}</div>
+                ${
+                  rec.pillPhotoDataUrl
+                    ? `<img src="${rec.pillPhotoDataUrl}" alt="Pill proof" class="pill-proof-thumb" data-action="zoom-photo" data-src="${rec.pillPhotoDataUrl}" title="View pill photo proof" />`
+                    : ''
+                }
+              </div>
+              <span class="pill-time-chip">${esc(dose.scheduledTime)}</span>
+            </div>
+            <div>
+              <h3 class="pill-title">${esc(dose.pillName)}</h3>
+              <div class="pill-status ${taken ? 'done' : countdown.status}">
+                ${taken ? `Taken · ${esc(rec.time)}` : `${dose.dosage ? `${esc(dose.dosage)} · ` : ''}${countdown.text.replace(/ 🔔| ⏰/g, '')}`}
+              </div>
+            </div>
+            ${
+              taken
+                ? `<button class="btn btn-soft btn-sm btn-full" data-action="view-or-undo-pill" data-dose="${esc(dose.doseKey)}">
+                     ${rec.missionDone ? 'Mission Done' : 'View Mission'}
+                   </button>`
+                : `<button class="btn btn-pink btn-sm btn-full" data-action="take-pill" data-dose="${esc(dose.doseKey)}">
+                     Log Dose
+                   </button>`
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    pillsSectionHtml = `
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Medications</h2>
+          <button class="link-btn" data-action="open-add-pill">Add</button>
+        </div>
+        <div class="pill-grid">${doseCardsHtml}</div>
+      </section>
+    `;
+  }
+
+  const waterGoal = Math.max(1, me.waterGoalGlasses || 8);
+  const waterPct = Math.min(100, Math.round((day.waterGlasses / waterGoal) * 100));
+  const volumeLabel = formatWaterVolume(day.waterGlasses, me.glassMl, me.waterUnit);
+  const sportWeek = getWeeklySportSummary(me);
+  const sportGoal = Math.max(1, me.weeklySportGoal || 4);
+
+  const scoreSubText =
+    scheduledDoses.length > 0
+      ? breakdown.takenCount === scheduledDoses.length
+        ? `All ${scheduledDoses.length} doses taken today! 🎉`
+        : `${breakdown.takenCount} / ${scheduledDoses.length} doses taken today`
+      : `💧 ${day.waterGlasses}/${waterGoal} glasses · 🏅 ${sportWeek.totalSessions}/${sportGoal} sports this wk`;
+
+  const partnerHtml = renderPartnerSection(me, partner);
+
+  mainEl.innerHTML = `
+    <div class="view-stack">
+      <section class="card score-hero">
+        <div class="score-hero-top">
+          <div class="score-ring-wrap">
+            <svg class="score-ring-svg" viewBox="0 0 92 92">
+              <circle class="score-ring-bg" cx="46" cy="46" r="${radius}"></circle>
+              <circle
+                class="score-ring-fill"
+                cx="46"
+                cy="46"
+                r="${radius}"
+                stroke-dasharray="${circumference}"
+                stroke-dashoffset="${dashOffset}"
+              ></circle>
+            </svg>
+            <div class="score-ring-text">
+              <span class="score-num">${score}</span>
+              <span class="score-unit">pts</span>
+            </div>
+          </div>
+          <div class="score-info">
+            <span class="score-badge">Daily Score</span>
+            <h2 class="score-headline">${getScoreHeadline(score).replace(/ 🌟| 💪💕| ✨| 🌈/g, '')}</h2>
+            <p class="score-sub">${scoreSubText.replace(/ 🎉| 💧| 🏅/g, '')}</p>
+            <button class="score-breakdown-btn" data-action="open-score-breakdown">
+              Details ›
+            </button>
+          </div>
+        </div>
+        <div class="mini-week-strip">${miniWeekHtml}</div>
+      </section>
+
+      ${cheerBannerHtml}
+      ${reminderBannerHtml}
+      ${scheduledDoses.length === 0 ? partnerHtml : ''}
+      ${activeMissionsHtml}
+      ${pillsSectionHtml}
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Water</h2>
+          <button class="link-btn" data-action="switch-tab" data-tab="water">Details ›</button>
+        </div>
+        <div class="quick-water-row">
+          <div class="water-mini-bar">
+            <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:600;">
+              <span>${day.waterGlasses} / ${waterGoal} glasses</span>
+              <span style="color:var(--sky);">${volumeLabel}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill sky" style="width:${waterPct}%"></div>
+            </div>
+          </div>
+          <button class="btn btn-sky btn-sm" data-action="add-water" data-amount="1">+1 Glass</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Activity</h2>
+          <button class="link-btn" data-action="switch-tab" data-tab="sport">Details ›</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div>
+            <div style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;">
+              ${sportWeek.totalSessions} / ${sportGoal} workouts
+            </div>
+            <div style="font-size:0.78rem;font-weight:500;color:var(--ink-muted);margin-top:2px;">
+              ${sportWeek.totalMinutes} min this week
+            </div>
+          </div>
+          <button class="btn btn-mint btn-sm" data-action="open-log-sport">Log</button>
+        </div>
+      </section>
+
+      ${scheduledDoses.length > 0 ? partnerHtml : ''}
+    </div>
+  `;
+}
+
+/* ---------- WATER TAB ---------- */
+
+function renderWaterTab(me) {
+  const todayKey = getDateKey();
+  const day = ensureMemberDay(me, todayKey);
+  const goal = Math.max(1, me.waterGoalGlasses || 8);
+  const glassMl = me.glassMl || 250;
+  const pct = Math.min(100, Math.round((day.waterGlasses / goal) * 100));
+  const liquidHeight = Math.min(100, Math.max(day.waterGlasses > 0 ? 10 : 0, pct));
+  const curVol = formatWaterVolume(day.waterGlasses, glassMl, me.waterUnit);
+  const goalVol = formatWaterVolume(goal, glassMl, me.waterUnit);
+  const glassLabel = me.waterUnit === 'oz' ? `${Math.round(glassMl / 29.5735)}oz` : `${glassMl}ml`;
+  const maxWaterPts = getScheduledDoses(me).length > 0 ? 20 : 50;
+
+  const dotsCount = Math.max(goal, day.waterGlasses);
+  const glassDotsHtml = Array.from({ length: dotsCount }, (_, idx) => {
+    const num = idx + 1;
+    const filled = num <= day.waterGlasses;
+    return `
+      <button
+        class="glass-dot ${filled ? 'filled' : ''}"
+        data-action="set-water-glasses"
+        data-count="${filled && num === day.waterGlasses ? num - 1 : num}"
+        title="Set ${num} glass(es)"
+      >💧</button>
+    `;
+  }).join('');
+
+  const last7 = getLast7Days();
+  const maxGlasses = Math.max(goal, ...last7.map((d) => me.days?.[d.key]?.waterGlasses || 0));
+  const chartHtml = last7
+    .map((d) => {
+      const count = me.days?.[d.key]?.waterGlasses || 0;
+      const barH = Math.max(8, Math.round((count / maxGlasses) * 72));
+      const cls = count >= goal ? 'goal' : count > 0 ? 'active' : '';
+      return `
+        <div class="bar-col">
+          <span class="bar-val">${count || ''}</span>
+          <div class="bar-pill ${cls}" style="height:${barH}px"></div>
+          <span class="bar-lbl ${d.isToday ? 'today' : ''}">${d.label}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  mainEl.innerHTML = `
+    <div class="view-stack">
+      <section class="card water-tank-card">
+        <div class="water-bottle">
+          <div class="water-liquid" style="height:${liquidHeight}%">
+            ${
+              day.waterGlasses > 0
+                ? `<svg class="water-wave" viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
+                     <path d="M0 8 Q30 0 60 8 T120 8 T180 8 T240 8 L240 16 L0 16 Z" fill="#38BDF8"/>
+                   </svg>`
+                : ''
+            }
+          </div>
+          <div class="water-overlay-stat">
+            <span class="water-pct">${pct}%</span>
+            <span class="water-ml">${curVol} / ${goalVol}</span>
+          </div>
+        </div>
+        <h2 class="card-title" style="justify-content:center;">
+          ${day.waterGlasses >= goal ? 'Hydration Goal Crushed! 👑💧' : `${goal - day.waterGlasses} more glass${goal - day.waterGlasses === 1 ? '' : 'es'} to hit today’s goal!`}
+        </h2>
+        <div class="card-subtitle" style="margin-top:4px;">
+          ${day.waterGlasses} / ${goal} glasses (${glassLabel} each) · Up to +${maxWaterPts} daily pts
+        </div>
+        <div class="water-controls">
+          <button class="btn btn-soft btn-sm" data-action="add-water" data-amount="-1" aria-label="Remove glass">−1</button>
+          <button class="btn btn-sky" style="flex:1" data-action="add-water" data-amount="1">+1 Glass (${glassLabel})</button>
+          <button class="btn btn-mint btn-sm" data-action="add-water" data-amount="2">+Bottle</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">🫧 Tap Glasses</h2>
+          <span class="card-subtitle">Tap any drop to adjust</span>
+        </div>
+        <div class="glass-bubbles">${glassDotsHtml}</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">📊 Last 7 Days</h2>
+          <span class="card-subtitle">Goal: ${goal} glasses/day</span>
+        </div>
+        <div class="bar-chart-7">${chartHtml}</div>
+      </section>
+    </div>
+  `;
+}
+
+/* ---------- SPORT TAB ---------- */
+
+function renderSportTab(me) {
+  const summary = getWeeklySportSummary(me);
+  const goal = Math.max(1, me.weeklySportGoal || 4);
+  const goalPct = Math.min(100, Math.round((summary.totalSessions / goal) * 100));
+  const sportPts = getScheduledDoses(me).length > 0 ? 15 : 50;
+
+  const calHtml = summary.weekDays
+    .map((d) => {
+      const icons = d.workouts
+        .map((w) => {
+          const sp = SPORTS.find((s) => s.id === w.type) || SPORTS[SPORTS.length - 1];
+          return `<span title="${sp.label} (${w.minutes}m)">${sp.emoji}</span>`;
+        })
+        .join('');
+      return `
+        <div class="week-cal-cell ${d.isToday ? 'today' : ''}">
+          <span class="week-cal-day">${d.label}</span>
+          <div class="week-cal-icons">
+            ${icons || '<span class="week-cal-empty"></span>'}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const quickTilesHtml = SPORTS.slice(0, 4)
+    .map((s) => {
+      const stats = summary.byType[s.id];
+      return `
+        <button
+          class="sport-tile"
+          style="background:${s.bg};border-color:${s.color}33;"
+          data-action="open-log-sport"
+          data-sport="${s.id}"
+        >
+          <div class="sport-tile-emoji">${s.emoji}</div>
+          <div>
+            <div class="sport-tile-name">${s.label}</div>
+            <div class="sport-tile-meta">
+              ${stats.count ? `${stats.count}× · ${stats.minutes}m` : 'Tap to log +'}
+            </div>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+
+  const visibleSports = SPORTS.filter(
+    (s, idx) => idx < 4 || summary.byType[s.id].count > 0
+  );
+  const maxMinutes = Math.max(30, ...visibleSports.map((s) => summary.byType[s.id].minutes));
+  const breakdownHtml = visibleSports
+    .map((s) => {
+      const st = summary.byType[s.id];
+      const width = st.minutes > 0 ? Math.max(8, Math.round((st.minutes / maxMinutes) * 100)) : 0;
+      return `
+        <div class="breakdown-item">
+          <div class="breakdown-top">
+            <span>${s.emoji} ${s.label}</span>
+            <span style="color:var(--ink-soft);">
+              ${st.count} session${st.count === 1 ? '' : 's'} · ${st.minutes} min
+            </span>
+          </div>
+          <div class="progress-track" style="margin-top:0;height:10px;">
+            <div class="progress-fill" style="width:${width}%;background:${s.color};"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const sortedWorkouts = [...summary.workouts].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  const historyHtml = sortedWorkouts.length
+    ? sortedWorkouts
+        .map((w) => {
+          const sp = SPORTS.find((s) => s.id === w.type) || SPORTS[SPORTS.length - 1];
+          const dayLabel = summary.weekDays.find((d) => d.key === w.dateKey)?.label || w.dateKey;
+          return `
+            <div class="workout-row">
+              <div class="sport-tile-emoji" style="background:${sp.bg};width:38px;height:38px;font-size:1.15rem;">
+                ${sp.emoji}
+              </div>
+              <div class="workout-row-info">
+                <div class="workout-row-title">${sp.label} · ${w.minutes} min</div>
+                <div class="workout-row-sub">${dayLabel}${w.note ? ` · ${esc(w.note)}` : ''}</div>
+              </div>
+              <button class="delete-btn" data-action="delete-workout" data-id="${esc(w.id)}" title="Remove">🗑️</button>
+            </div>
+          `;
+        })
+        .join('')
+    : `<div class="empty-state">No workouts logged yet this week.<br/>Tap Walk, Gym, Yoga, Pilates, or + More to log one! 💪</div>`;
+
+  mainEl.innerHTML = `
+    <div class="view-stack">
+      <section class="card sport-hero">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <span class="score-badge" style="color:var(--mint-dark);">Weekly Activity</span>
+            <h2 class="score-headline" style="margin-top:2px;">
+              ${summary.totalSessions >= goal ? 'Weekly Goal Reached' : `${goal - summary.totalSessions} more to reach goal`}
+            </h2>
+          </div>
+          <button class="btn btn-mint btn-sm" data-action="open-log-sport">Log</button>
+        </div>
+        <div class="progress-track" style="height:8px;margin-top:10px;">
+          <div class="progress-fill mint" style="width:${goalPct}%;"></div>
+        </div>
+        <div class="sport-stats-row">
+          <div class="sport-stat-box">
+            <div class="sport-stat-val">${summary.totalSessions}</div>
+            <div class="sport-stat-lbl">Workouts</div>
+          </div>
+          <div class="sport-stat-box">
+            <div class="sport-stat-val">${summary.totalMinutes}</div>
+            <div class="sport-stat-lbl">Minutes</div>
+          </div>
+          <div class="sport-stat-box">
+            <div class="sport-stat-val">+${sportPts}</div>
+            <div class="sport-stat-lbl">Daily Pts</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">📅 This Week (Mon – Sun)</h2>
+          <span class="card-subtitle">${summary.totalSessions} active</span>
+        </div>
+        <div class="week-cal-grid">${calHtml}</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">⚡ Quick Log Sport</h2>
+          <button class="link-btn" data-action="open-log-sport" data-sport="run">+ Run / Swim / More</button>
+        </div>
+        <div class="sport-quick-grid">${quickTilesHtml}</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">📊 Weekly Breakdown</h2>
+          <span class="card-subtitle">Sessions & minutes</span>
+        </div>
+        <div class="sport-breakdown-list">${breakdownHtml}</div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">📝 This Week’s Log</h2>
+          <span class="card-subtitle">${sortedWorkouts.length} total</span>
+        </div>
+        <div class="workout-log-list">${historyHtml}</div>
+      </section>
+    </div>
+  `;
+}
+
+/* ---------- CHAT & MISSIONS TAB ---------- */
+
+function renderMissionsTab(me) {
+  const partner = getPartner(couple, me.id);
+  const feedList = [...(couple.missionFeed || [])].sort(
+    (a, b) => (a.timestamp || 0) - (b.timestamp || 0)
+  );
+
+  const chatRowsHtml = feedList.length
+    ? feedList
+        .map((item) => {
+          const isMine = item.fromId === me.id;
+          const reacts = item.reactions || {};
+          const reactEmojis = ['❤️', '😂', '🔥', '😍'];
+          const reactHtml = reactEmojis
+            .map((em) => {
+              const users = Array.isArray(reacts[em]) ? reacts[em] : [];
+              const active = users.includes(me.id);
+              return `
+                <button class="react-btn ${active ? 'active' : ''}" data-action="react-feed" data-feed-id="${esc(item.id)}" data-emoji="${em}">
+                  ${em}${users.length ? ` ${users.length}` : ''}
+                </button>
+              `;
+            })
+            .join('');
+
+          const isPlainChat = item.kind === 'chat';
+          let missionPrompt = item.missionText || '';
+          if (!isPlainChat && !missionPrompt && item.missionTitle) {
+            const matched = (couple.sharedMissions || []).find(
+              (m) => m.title === item.missionTitle
+            );
+            if (matched) missionPrompt = matched.text;
+          }
+
+          const isCompactActivity =
+            item.kind === 'pill-proof' ||
+            item.kind === 'water-log' ||
+            item.kind === 'sport-log';
+
+          const badgeHtml = !isPlainChat
+            ? isCompactActivity
+              ? `<span class="chat-mission-pill">${esc(item.missionEmoji || '✨')} ${esc(item.missionTitle || 'Activity')}</span>`
+              : `<div class="chat-mission-quote">
+                   <div class="chat-mission-quote-title">
+                     ${esc(item.missionEmoji || '💌')} Mission: ${esc(item.missionTitle || 'Mission')}${item.slotLabel ? ` · ${esc(item.slotLabel)}` : ''}
+                   </div>
+                   ${missionPrompt ? `<div class="chat-mission-quote-prompt">${esc(missionPrompt)}</div>` : ''}
+                 </div>`
+            : '';
+
+          const photoHtml = item.photoDataUrl
+            ? `<img src="${item.photoDataUrl}" alt="Chat photo" class="feed-photo" style="max-height:200px;" data-action="zoom-photo" data-src="${item.photoDataUrl}" />`
+            : '';
+
+          const audioHtml = item.audioDataUrl
+            ? `<div style="display:flex;flex-direction:column;gap:3px;">
+                 <div style="font-size:0.72rem;font-weight:800;opacity:0.9;">🎙️ Voice Note (${item.audioDuration || 1}s)</div>
+                 <audio class="voice-audio" controls src="${item.audioDataUrl}"></audio>
+               </div>`
+            : '';
+
+          const gameHtml =
+            typeof item.gameScore === 'number'
+              ? `<div class="feed-game-badge">
+                   <span>🎮 Heart Catch</span>
+                   <span>🏆 ${item.gameScore} pts</span>
+                 </div>`
+              : '';
+
+          const textHtml = item.text
+            ? `<div class="chat-text">${esc(item.text)}</div>`
+            : '';
+
+          return `
+            <div class="chat-row ${isMine ? 'mine' : 'theirs'}">
+              <div class="chat-avatar" title="${esc(item.fromName)}">${esc(item.fromAvatar || '🧑')}</div>
+              <div class="chat-bubble">
+                ${badgeHtml}
+                ${photoHtml}
+                ${audioHtml}
+                ${gameHtml}
+                ${textHtml}
+                <div class="chat-meta">
+                  <span>${isMine ? 'You' : esc(item.fromName)} · ${esc(item.time || '')}</span>
+                  ${
+                    typeof item.gameScore === 'number'
+                      ? `<button type="button" class="link-btn" style="padding:0;font-size:0.72rem;color:inherit;text-decoration:underline;" data-action="play-game-challenge">Beat it! 🎮</button>`
+                      : ''
+                  }
+                </div>
+                <div class="reaction-row">${reactHtml}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : `<div class="empty-state" style="margin:auto 0;">
+         <div style="font-size:2rem;margin-bottom:6px;">💬💕</div>
+         Start chatting with ${partner ? esc(partner.name) : 'your partner'}!<br/>
+         Pill proofs, selfies, voice notes, mini-game scores & messages all show up right here.
+       </div>`;
+
+  mainEl.innerHTML = `
+    <div class="chat-layout">
+      <div class="chat-topbar">
+        <div class="partner-who" style="min-width:0;">
+          <div class="partner-avatar" style="width:36px;height:36px;font-size:1.15rem;">
+            ${partner ? esc(partner.avatar || '🧑') : '💑'}
+          </div>
+          <div style="min-width:0;">
+            <div style="font-family:var(--font-display);font-size:0.98rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              ${partner ? esc(partner.name) : 'Couple Chat'}
+            </div>
+            <div style="font-size:0.72rem;font-weight:700;color:var(--ink-soft);">
+              ${syncStatus === 'firebase' ? '🟢 Live sync' : '💬 Missions & Chat'}
+            </div>
+          </div>
+        </div>
+        <div class="chat-topbar-actions">
+          <button type="button" class="btn btn-pink btn-sm" data-action="spin-bonus-mission" title="Spin a mission">Mission</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="open-mission-stash" title="Manage mission stash">Stash</button>
+        </div>
+      </div>
+
+      <div class="chat-messages" id="chat-messages">
+        ${chatRowsHtml}
+      </div>
+
+      <form class="chat-composer" id="form-chat-send">
+        <label class="chat-tool-btn" title="Send photo or screenshot" style="cursor:pointer;">
+          <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <input type="file" accept="image/*" id="chat-photo-input" style="display:none;" />
+        </label>
+        <button type="button" class="chat-tool-btn" data-action="open-chat-voice" title="Send voice note">
+          <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+          </svg>
+        </button>
+        <button type="button" class="chat-tool-btn" data-action="play-game-challenge" title="Play mini-game">
+          <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="12" rx="4"/>
+            <line x1="6" y1="12" x2="10" y2="12"/>
+            <line x1="8" y1="10" x2="8" y2="14"/>
+            <circle cx="15.5" cy="11" r="0.8" fill="currentColor"/>
+            <circle cx="17.5" cy="13" r="0.8" fill="currentColor"/>
+          </svg>
+        </button>
+        <input
+          type="text"
+          class="chat-input"
+          name="message"
+          id="chat-text-input"
+          placeholder="Message ${partner ? esc(partner.name) : 'partner'}..."
+          maxlength="260"
+          autocomplete="off"
+        />
+        <button type="submit" class="chat-send-btn" aria-label="Send">
+          <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"/>
+            <polyline points="5 12 12 5 19 12"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  `;
+
+  // Auto-scroll chat to newest message
+  requestAnimationFrame(() => {
+    const box = document.getElementById('chat-messages');
+    if (box) box.scrollTop = box.scrollHeight;
+  });
+}
+
+function openMissionStashModal() {
+  const customCount = couple.sharedMissions.filter((m) => m.custom).length;
+  const activeCount = couple.sharedMissions.filter((m) => m.enabled !== false).length;
+
+  const missionListHtml = couple.sharedMissions
+    .map((m) => {
+      const cat = MISSION_CATEGORIES[m.category] || MISSION_CATEGORIES.sweet;
+      const act = ACTION_TYPES[m.actionType] || ACTION_TYPES.message;
+      const enabled = m.enabled !== false;
+      return `
+        <div class="mission-item ${enabled ? '' : 'disabled'}">
+          <div class="mission-item-emoji">${esc(m.emoji || '💌')}</div>
+          <div class="mission-item-body">
+            <span class="mission-tag" style="background:${cat.bg};color:${cat.color};">
+              ${cat.emoji} ${cat.label} · ${act.emoji} ${act.label}${m.custom ? ' · Custom' : ''}
+            </span>
+            <div class="mission-item-title">${esc(m.title)}</div>
+            <div class="mission-item-text">${esc(m.text)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+            <label class="switch" style="transform:scale(0.82);">
+              <input type="checkbox" ${enabled ? 'checked' : ''} data-action="toggle-mission" data-id="${esc(m.id)}" />
+              <span class="slider"></span>
+            </label>
+            ${
+              m.custom
+                ? `<button class="delete-btn" data-action="delete-mission" data-id="${esc(m.id)}" title="Delete">🗑️</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  openModal(`
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title">✨ Shared Mission Stash</h3>
+        <div class="card-subtitle">${activeCount} active · ${customCount} custom</div>
+      </div>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <button class="btn btn-mint btn-full" style="margin-bottom:12px;" data-action="open-add-mission">
+      + Add Custom Mission 💌
+    </button>
+    <div class="form-stack">${missionListHtml}</div>
+  `);
+}
+
+function renderCurrentTab(me) {
+  document.querySelectorAll('.tab-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === currentTab);
+  });
+
+  if (currentTab === 'today') renderTodayTab(me);
+  else if (currentTab === 'water') renderWaterTab(me);
+  else if (currentTab === 'sport') renderSportTab(me);
+  else if (currentTab === 'missions') renderMissionsTab(me);
+}
+
+/* ---------- MODALS ---------- */
+
+function openModal(html) {
+  modalSheet.innerHTML = html;
+  modalBackdrop.classList.remove('hidden');
+}
+
+function cleanupMissionTools() {
+  if (activeRecorder) {
+    activeRecorder.stop();
+    activeRecorder = null;
+  }
+  if (activeGame) {
+    activeGame.stop();
+    activeGame = null;
+  }
+}
+
+function closeModal() {
+  cleanupMissionTools();
+  missionDraft = null;
+  pillTakeDraft = null;
+  modalBackdrop.classList.add('hidden');
+  modalSheet.innerHTML = '';
+}
+
+function openTakePillModal(doseKey) {
+  const me = getMe();
+  const doseInfo = getScheduledDoses(me).find((d) => d.doseKey === doseKey);
+  if (!doseInfo) return;
+
+  if (!pillTakeDraft || pillTakeDraft.doseKey !== doseKey) {
+    pillTakeDraft = { doseKey, doseInfo, photoDataUrl: null };
+  }
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">${doseInfo.emoji} Take ${esc(doseInfo.pillName)}</h3>
+      <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="form-stack">
+      <div style="text-align:center;background:#FFF9FB;border:1.5px solid #FFD6E2;border-radius:16px;padding:10px 12px;">
+        <div style="font-family:var(--font-display);font-weight:700;font-size:0.98rem;">
+          Snap a quick photo of your ${esc(doseInfo.pillName)}${doseInfo.dosage ? ` (${esc(doseInfo.dosage)})` : ''}! 📸
+        </div>
+        <div style="font-size:0.78rem;color:var(--ink-soft);font-weight:700;margin-top:2px;">
+          Your partner sees the proof live & you immediately unlock your fun mission 💌
+        </div>
+      </div>
+
+      <div class="proof-composer-box" style="margin-bottom:4px;">
+        ${
+          pillTakeDraft.photoDataUrl
+            ? `<img src="${pillTakeDraft.photoDataUrl}" alt="Pill proof preview" class="photo-preview-img" />
+               <label class="btn btn-soft btn-sm btn-full" style="cursor:pointer;">
+                 📸 Retake Pill Photo
+                 <input type="file" accept="image/*" capture="environment" id="pill-proof-photo-input" style="display:none;" />
+               </label>`
+            : `<label class="photo-drop-btn">
+                 <span style="font-size:2rem;">📸</span>
+                 <span>Take Photo of Your Pill</span>
+                 <span style="font-size:0.72rem;color:var(--ink-muted);">Opens camera or photo library</span>
+                 <input type="file" accept="image/*" capture="environment" id="pill-proof-photo-input" style="display:none;" />
+               </label>`
+        }
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-pink btn-full"
+        data-action="confirm-take-pill-with-photo"
+      >
+        ${pillTakeDraft.photoDataUrl ? 'Confirm Taken & Unlock Mission! 🎉' : 'Snap Photo First 📸'}
+      </button>
+
+      <button
+        type="button"
+        class="link-btn"
+        style="color:var(--ink-muted);text-align:center;"
+        data-action="confirm-take-pill-skip-photo"
+      >
+        Can’t take a photo right now? Mark taken anyway
+      </button>
+    </div>
+  `);
+}
+
+function openAddPillModal(returnToSettings = false) {
+  const typeChips = PILL_TYPES.map(
+    (t) => `
+      <button type="button" class="chip ${pillDraftState.type === t.id ? 'selected' : ''}" data-pill-type-pick="${t.id}">
+        ${t.emoji} ${t.label}
+      </button>
+    `
+  ).join('');
+
+  const defaultTimes = ['09:00', '21:00', '14:00'];
+  const timeInputs = Array.from({ length: pillDraftState.freq }, (_, idx) => {
+    const label = pillDraftState.freq === 1 ? 'Reminder Time' : `Dose ${idx + 1} Time`;
+    return `
+      <div class="field">
+        <label>${label}</label>
+        <input type="time" name="time_${idx}" value="${defaultTimes[idx] || '12:00'}" required />
+      </div>
+    `;
+  }).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">💊 Add Pill or Supplement</h3>
+      <button class="icon-btn" data-action="${returnToSettings ? 'open-settings' : 'close-modal'}">✕</button>
+    </div>
+    <form class="form-stack" id="form-add-pill" data-return-settings="${returnToSettings ? '1' : '0'}">
+      <div class="field">
+        <label>Type</label>
+        <div class="chip-row">${typeChips}</div>
+        <input type="hidden" name="type" value="${esc(pillDraftState.type)}" />
+      </div>
+
+      <div class="field-row-2">
+        <div class="field">
+          <label>Name</label>
+          <input type="text" name="name" placeholder="e.g. Vitamin D, Iron..." maxlength="28" required />
+        </div>
+        <div class="field">
+          <label>Dosage (optional)</label>
+          <input type="text" name="dosage" placeholder="e.g. 1 tablet, 500mg" maxlength="20" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>How many times a day?</label>
+        <div class="chip-row">
+          <button type="button" class="chip ${pillDraftState.freq === 1 ? 'selected' : ''}" data-pill-freq="1">1× / day</button>
+          <button type="button" class="chip ${pillDraftState.freq === 2 ? 'selected' : ''}" data-pill-freq="2">2× / day</button>
+          <button type="button" class="chip ${pillDraftState.freq === 3 ? 'selected' : ''}" data-pill-freq="3">3× / day</button>
+        </div>
+        <input type="hidden" name="freq" value="${pillDraftState.freq}" />
+      </div>
+
+      <div class="field-row-2">${timeInputs}</div>
+
+      <button type="submit" class="btn btn-pink btn-full">Add to My Schedule ✨</button>
+    </form>
+  `);
+}
+
+function openCoupleModal() {
+  const me = getMe();
+  const partner = getPartner(couple, me.id);
+  const allMembers = Object.values(couple.members || {});
+  const inviteUrl = `${window.location.origin}${window.location.pathname}?couple=${couple.code}`;
+
+  const memberCardsHtml = allMembers
+    .map((m) => {
+      const todayScore = getMemberScoreBreakdown(m).totalScore;
+      const isMe = m.id === me.id;
+      const doseCount = getScheduledDoses(m).length;
+      const roleDesc = doseCount > 0 ? `💊 ${doseCount} daily dose${doseCount === 1 ? '' : 's'}` : '💌 No pills · Sees missions';
+      return `
+        <div class="workout-row" style="${isMe ? 'border:1.5px solid var(--pink);background:var(--pink-soft);' : ''}">
+          <div class="partner-avatar" style="width:38px;height:38px;font-size:1.2rem;">${esc(m.avatar || '🧑')}</div>
+          <div class="workout-row-info">
+            <div class="workout-row-title">${esc(m.name)} ${isMe ? '(You)' : ''}</div>
+            <div class="workout-row-sub">${roleDesc} · ${todayScore} pts today</div>
+          </div>
+          ${
+            !isMe
+              ? `<button class="btn btn-soft btn-sm" data-action="switch-profile" data-user-id="${esc(m.id)}">Switch</button>`
+              : `<span style="font-size:0.75rem;font-weight:800;color:var(--pink-dark);">Active</span>`
+          }
+        </div>
+      `;
+    })
+    .join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">💑 Couple & Live Sync</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <div class="form-stack">
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-title">
+            ${syncStatus === 'firebase' ? '🟢 Firebase Cloud Sync Active' : '🟡 Local Preview Mode'}
+          </div>
+          <div class="toggle-sub">
+            ${syncStatus === 'firebase' ? 'Changes sync live between both phones!' : 'Connect free Firebase for two-phone live sync'}
+          </div>
+        </div>
+        <button class="btn btn-soft btn-sm" data-action="open-firebase-setup">
+          ${syncStatus === 'firebase' ? 'Config' : 'Connect'}
+        </button>
+      </div>
+
+      <div>
+        <div style="font-size:0.78rem;font-weight:800;color:var(--ink-soft);margin-bottom:6px;">
+          Your Private Couple Code
+        </div>
+        <div class="code-box">
+          <span class="code-value">${esc(couple.code)}</span>
+          <button class="btn btn-pink btn-sm" data-action="copy-code">Copy Code</button>
+        </div>
+        <button class="btn btn-lavender btn-sm btn-full" style="margin-top:8px;" data-action="copy-invite">
+          🔗 Copy Partner Invite Link
+        </button>
+        <div style="font-size:0.72rem;color:var(--ink-muted);font-weight:700;margin-top:4px;word-break:break-all;">
+          ${esc(inviteUrl)}
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:0.78rem;font-weight:800;color:var(--ink-soft);margin-bottom:6px;">
+          Couple Members (${allMembers.length}/2)
+        </div>
+        <div class="form-stack">${memberCardsHtml}</div>
+        ${
+          !partner
+            ? `<button class="btn btn-mint btn-sm btn-full" style="margin-top:8px;" data-action="add-demo-partner">
+                 + Add Partner Profile on This Device (Test Both!)
+               </button>`
+            : ''
+        }
+      </div>
+    </div>
+  `);
+}
+
+function openFirebaseSetupModal() {
+  const existing = getSavedFirebaseConfig();
+  const existingJson = existing ? JSON.stringify(existing, null, 2) : '';
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">☁️ Connect Firebase Sync</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <form class="form-stack" id="form-firebase-config">
+      <div style="font-size:0.82rem;color:var(--ink-soft);font-weight:700;line-height:1.45;background:#F5FAFF;padding:11px 12px;border-radius:14px;">
+        1. Go to <strong>console.firebase.google.com</strong> → Create free project.<br/>
+        2. Add a <strong>Web App (&lt;/&gt;)</strong> & enable <strong>Firestore Database</strong> (Test mode).<br/>
+        3. Paste your <code>firebaseConfig</code> JSON below (or into <code>src/firebase-config.js</code>).
+      </div>
+      <div class="field">
+        <label>Firebase Config JSON</label>
+        <textarea
+          name="configJson"
+          rows="7"
+          placeholder='{\n  "apiKey": "AIza...",\n  "authDomain": "your-app.firebaseapp.com",\n  "projectId": "your-app",\n  "appId": "1:..."\n}'
+          style="font-family:monospace;font-size:0.78rem;"
+        >${esc(existingJson)}</textarea>
+      </div>
+      <button type="submit" class="btn btn-mint btn-full">Save & Connect Firebase 🟢</button>
+      ${
+        existing
+          ? `<button type="button" class="link-btn" style="color:var(--ink-muted);" data-action="clear-firebase-config">
+               Disconnect Firebase (Use Local Mode)
+             </button>`
+          : ''
+      }
+    </form>
+  `);
+}
+
+function renderMissionComposerBody() {
+  const d = missionDraft;
+  if (!d) return '';
+
+  if (d.activeTab === 'photo') {
+    return `
+      <div class="proof-composer-box">
+        ${
+          d.photoDataUrl
+            ? `<img src="${d.photoDataUrl}" alt="Preview" class="photo-preview-img" />
+               <div style="display:flex;gap:8px;margin-bottom:8px;">
+                 <label class="btn btn-soft btn-sm" style="flex:1;cursor:pointer;">
+                   📸 Retake / Pick Another
+                   <input type="file" accept="image/*" id="mission-photo-input" style="display:none;" />
+                 </label>
+               </div>`
+            : `<label class="photo-drop-btn">
+                 <span style="font-size:1.8rem;">📸</span>
+                 <span>Take Selfie or Upload Photo / Screenshot</span>
+                 <span style="font-size:0.72rem;color:var(--ink-muted);">Compressed automatically for instant couple sync</span>
+                 <input type="file" accept="image/*" id="mission-photo-input" style="display:none;" />
+               </label>`
+        }
+        <div class="field" style="margin-top:8px;">
+          <input type="text" id="mission-caption-input" value="${esc(d.text)}" placeholder="Add a cute caption (optional)..." maxlength="160" />
+        </div>
+      </div>
+    `;
+  }
+
+  if (d.activeTab === 'voice') {
+    return `
+      <div class="proof-composer-box">
+        <div class="voice-rec-wrap">
+          <button type="button" class="voice-rec-btn ${d.isRecording ? 'recording' : ''}" data-action="toggle-voice-record">
+            ${d.isRecording ? '⏹️' : '🎙️'}
+          </button>
+          <div style="font-family:var(--font-display);font-size:0.88rem;font-weight:700;color:${d.isRecording ? '#EF4444' : 'var(--ink-soft)'};" id="voice-status-text">
+            ${
+              d.isRecording
+                ? `Recording… ${d.recSeconds}s / 15s (Tap to stop)`
+                : d.audioDataUrl
+                ? `Voice note ready (${d.audioDuration}s)! Tap mic to re-record`
+                : 'Tap mic to record a voice note (up to 15s)'
+            }
+          </div>
+          ${
+            d.audioDataUrl
+              ? `<audio class="voice-audio" controls src="${d.audioDataUrl}"></audio>`
+              : ''
+          }
+        </div>
+        <div class="field" style="margin-top:6px;">
+          <input type="text" id="mission-caption-input" value="${esc(d.text)}" placeholder="Add a quick note (optional)..." maxlength="160" />
+        </div>
+      </div>
+    `;
+  }
+
+  if (d.activeTab === 'game') {
+    return `
+      <div class="proof-composer-box">
+        <div class="game-hud">
+          <span>💖 Score: <strong id="game-score-val">${d.gameScore ?? 0}</strong></span>
+          <span>⏱️ <strong id="game-time-val">12s</strong></span>
+        </div>
+        <div class="game-arena" id="game-arena">
+          <div class="game-start-overlay">
+            ${
+              typeof d.gameScore === 'number'
+                ? `<div style="font-size:1.7rem;">🏆</div>
+                   <div style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;">Awesome! You scored ${d.gameScore} pts!</div>
+                   <button type="button" class="btn btn-soft btn-sm" data-action="start-mini-game">Play Again 🎮</button>`
+                : `<div style="font-size:1.6rem;">💊💖🌟</div>
+                   <div style="font-size:0.82rem;font-weight:800;color:var(--ink-soft);">Tap popping pills (+1), hearts (+2) & stars (+3) in 12s!</div>
+                   <button type="button" class="btn btn-pink btn-sm" data-action="start-mini-game">Start 12s Game! 🎮</button>`
+            }
+          </div>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <input type="text" id="mission-caption-input" value="${esc(d.text)}" placeholder="Add a victory message (optional)..." maxlength="140" />
+        </div>
+      </div>
+    `;
+  }
+
+  // Default: 'message'
+  return `
+    <div class="proof-composer-box">
+      <div class="field">
+        <label>Write your reply right here 💌</label>
+        <textarea
+          id="mission-caption-input"
+          rows="3"
+          placeholder="Type your message, joke, compliment, or answer..."
+          maxlength="240"
+        >${esc(d.text)}</textarea>
+      </div>
+    </div>
+  `;
+}
+
+function openMissionModal({ mode, doseKey = null, mission, initialTab = null }) {
+  cleanupMissionTools();
+  const me = getMe();
+  const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.sweet;
+  const isPill = mode === 'pill';
+  const day = ensureMemberDay(me);
+  const existingRec = isPill ? day.doses?.[doseKey] : null;
+  const alreadyDone = Boolean(existingRec?.missionDone);
+
+  if (!missionDraft || missionDraft.mission?.id !== mission.id || missionDraft.doseKey !== doseKey) {
+    missionDraft = {
+      mode,
+      doseKey,
+      mission,
+      activeTab: initialTab || mission.actionType || 'message',
+      text: '',
+      photoDataUrl: null,
+      audioDataUrl: null,
+      audioDuration: 0,
+      isRecording: false,
+      recSeconds: 0,
+      gameScore: null
+    };
+  } else if (initialTab) {
+    missionDraft.activeTab = initialTab;
+  }
+
+  const tabsHtml = Object.values(ACTION_TYPES)
+    .map(
+      (t) => `
+      <button type="button" class="proof-tab ${missionDraft.activeTab === t.id ? 'active' : ''}" data-action="switch-proof-tab" data-proof-tab="${t.id}">
+        <span style="font-size:1.05rem;">${t.emoji}</span>
+        <span>${t.id === 'photo' ? 'Photo' : t.id === 'voice' ? 'Voice' : t.id === 'game' ? 'Game' : 'Message'}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">${isPill ? '🎉 Dose Taken! Mission Unlocked' : '🎁 Couple Mission'}</h3>
+      <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="mission-modal-hero" style="padding-top:4px;">
+      <div style="display:flex;align-items:center;gap:12px;text-align:left;background:#FFF9FB;border:2px solid #FFD6E2;border-radius:18px;padding:12px;margin-bottom:12px;">
+        <div class="mission-banner-emoji" style="width:48px;height:48px;font-size:1.6rem;">${esc(mission.emoji || '💌')}</div>
+        <div style="flex:1;min-width:0;">
+          <span class="mission-tag" style="background:${cat.bg};color:${cat.color};margin-bottom:3px;">
+            ${cat.emoji} ${cat.label}
+          </span>
+          <h4 class="mission-modal-title" style="font-size:1.02rem;margin:0 0 2px;">${esc(mission.title)}</h4>
+          <p class="mission-modal-text" style="font-size:0.82rem;">${esc(mission.text)}</p>
+        </div>
+      </div>
+
+      ${
+        alreadyDone
+          ? `<div style="text-align:left;margin-bottom:12px;">
+               <div style="font-weight:800;color:var(--mint-dark);margin-bottom:8px;text-align:center;">Mission Sent & Completed! 🏆</div>
+               ${renderProofContent(existingRec?.proof, false)}
+             </div>
+             <button class="btn btn-outline btn-full" data-action="close-modal">Close</button>`
+          : `
+            <div class="proof-tabs">${tabsHtml}</div>
+            ${renderMissionComposerBody()}
+            <div class="form-stack">
+              <button class="btn btn-pink btn-full" data-action="submit-mission-proof">
+                Send Inside App & Claim Points! 🎉
+              </button>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-soft" style="flex:1" data-action="${isPill ? 'reroll-pill-mission-modal' : 'spin-bonus-mission'}" data-dose="${esc(doseKey || '')}">
+                  🎲 Reroll
+                </button>
+                <button class="btn btn-outline" style="flex:1" data-action="close-modal">
+                  Save for Later
+                </button>
+              </div>
+            </div>
+          `
+      }
+      ${
+        isPill
+          ? `<button class="link-btn" style="margin-top:8px;color:var(--ink-muted);" data-action="undo-pill" data-dose="${esc(doseKey)}">
+               Oops, I didn’t take this dose yet (Undo)
+             </button>`
+          : ''
+      }
+    </div>
+  `);
+}
+
+function openScoreBreakdownModal() {
+  const me = getMe();
+  const b = getMemberScoreBreakdown(me);
+  const xp = getMemberTotalXp(me);
+  const rank = getRankInfo(xp);
+
+  const rowsHtml = b.takesPills
+    ? `
+      <div class="point-row"><span>💊 Pills Taken (${b.takenCount}/${b.scheduledCount})</span><span class="point-val ${b.pillsPts >= 50 ? 'earned' : ''}">${b.pillsPts} / 50 pts</span></div>
+      <div class="point-row"><span>💌 Pill Missions (${b.missionsDoneCount}/${b.scheduledCount})</span><span class="point-val ${b.missionsPts >= 30 ? 'earned' : ''}">${b.missionsPts} / 30 pts</span></div>
+      <div class="point-row"><span>💧 Daily Water Goal</span><span class="point-val ${b.waterPts >= 20 ? 'earned' : ''}">${b.waterPts} / 20 pts</span></div>
+      <div class="point-row"><span>🏅 Sport Bonus Today</span><span class="point-val ${b.sportBonusPts ? 'earned' : ''}">+${b.sportBonusPts} pts</span></div>
+    `
+    : `
+      <div class="point-row"><span>💧 Daily Water Goal</span><span class="point-val ${b.waterPts >= 50 ? 'earned' : ''}">${b.waterPts} / 50 pts</span></div>
+      <div class="point-row"><span>🏅 Sport Logged Today</span><span class="point-val ${b.sportBonusPts ? 'earned' : ''}">${b.sportBonusPts} / 50 pts</span></div>
+    `;
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">✨ Today’s Score (${b.totalScore} pts)</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <div class="breakdown-points">
+      ${rowsHtml}
+      ${
+        b.extraMissionPts > 0
+          ? `<div class="point-row"><span>🎁 Bonus Couple Missions</span><span class="point-val earned">+${b.extraMissionPts} pts</span></div>`
+          : ''
+      }
+    </div>
+    <div style="margin-top:14px;padding:12px;border-radius:16px;background:var(--pink-soft);text-align:center;">
+      <div style="font-family:var(--font-display);font-weight:700;color:var(--pink-dark);">
+        ${rank.current.emoji} Level ${rank.current.level}: ${rank.current.title}
+      </div>
+      <div style="font-size:0.78rem;font-weight:700;color:var(--ink-soft);margin-top:3px;">
+        ${rank.next ? `${rank.next.minXp - xp} XP until ${rank.next.emoji} ${rank.next.title}` : 'Max Rank Reached! Absolute Legend 👑'}
+      </div>
+    </div>
+  `);
+}
+
+function openLogSportModal(preselectedType = 'walk') {
+  const me = getMe();
+  const todayKey = getDateKey();
+  const sportPts = getScheduledDoses(me).length > 0 ? 15 : 50;
+  const sportChips = SPORTS.map(
+    (s) => `
+      <button type="button" class="chip ${s.id === preselectedType ? 'selected' : ''}" data-sport-pick="${s.id}">
+        ${s.emoji} ${s.label}
+      </button>
+    `
+  ).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">🏅 Log Sport Activity</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <form class="form-stack" id="form-log-sport">
+      <div class="field">
+        <label>Activity Type</label>
+        <div class="chip-row" id="sport-type-chips">${sportChips}</div>
+        <input type="hidden" name="type" id="sport-type-input" value="${esc(preselectedType)}" />
+      </div>
+      <div class="field">
+        <label>Duration (minutes)</label>
+        <div class="chip-row" id="sport-min-chips" style="margin-bottom:8px;">
+          <button type="button" class="chip" data-min-pick="15">15m</button>
+          <button type="button" class="chip selected" data-min-pick="30">30m</button>
+          <button type="button" class="chip" data-min-pick="45">45m</button>
+          <button type="button" class="chip" data-min-pick="60">60m</button>
+        </div>
+        <input type="number" name="minutes" id="sport-min-input" min="5" max="300" value="30" required />
+      </div>
+      <div class="field-row-2">
+        <div class="field">
+          <label>Date</label>
+          <input type="date" name="dateKey" value="${todayKey}" required />
+        </div>
+        <div class="field">
+          <label>Quick Note (optional)</label>
+          <input type="text" name="note" placeholder="e.g. Morning flow 🧘" maxlength="60" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-mint btn-full">Save Workout (+${sportPts} daily pts) 🎉</button>
+    </form>
+  `);
+}
+
+function openAddMissionModal() {
+  const emojis = ['💌', '😘', '🤳', '🎙️', '💕', '😂', '🍕', '🎵', '🤗', '🌟', '🧸', '🔥'];
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">💌 Add Custom Couple Mission</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <form class="form-stack" id="form-add-mission">
+      <div class="field">
+        <label>Pick an Emoji</label>
+        <div class="chip-row" id="mission-emoji-chips">
+          ${emojis
+            .map(
+              (em, idx) =>
+                `<button type="button" class="chip ${idx === 0 ? 'selected' : ''}" data-emoji-pick="${em}">${em}</button>`
+            )
+            .join('')}
+        </div>
+        <input type="hidden" name="emoji" id="mission-emoji-input" value="💌" />
+      </div>
+      <div class="field">
+        <label>Mission Title</label>
+        <input type="text" name="title" placeholder="e.g. Secret Selfie Dare" maxlength="40" required />
+      </div>
+      <div class="field">
+        <label>What should your partner do?</label>
+        <textarea name="text" rows="3" placeholder="e.g. Send me a funny photo with your favorite mug right now!" maxlength="180" required></textarea>
+      </div>
+      <div class="field-row-2">
+        <div class="field">
+          <label>Vibe</label>
+          <select name="category">
+            <option value="sweet">💌 Sweet</option>
+            <option value="silly">😜 Silly</option>
+            <option value="flirty">😘 Flirty</option>
+            <option value="cozy">💑 Together</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>In-App Proof Type</label>
+          <select name="actionType">
+            <option value="message">💬 Message</option>
+            <option value="photo">📸 Photo / Screenshot</option>
+            <option value="voice">🎙️ Voice Note</option>
+            <option value="game">🎮 Mini-Game</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-pink btn-full">Add to Shared Stash ✨</button>
+    </form>
+  `);
+}
+
+function openSettingsModal() {
+  const me = getMe();
+  const notifSupported = 'Notification' in window;
+  const notifPerm = notifSupported ? Notification.permission : 'unsupported';
+  const pillsList = Array.isArray(me.pillsConfig) ? me.pillsConfig : [];
+
+  const pillsRowsHtml = pillsList.length
+    ? pillsList
+        .map((p) => {
+          const typeInfo = PILL_TYPES.find((t) => t.id === p.type) || PILL_TYPES[0];
+          return `
+            <div class="pill-config-row">
+              <div class="pill-config-emoji" style="background:${typeInfo.bg};">${typeInfo.emoji}</div>
+              <div class="workout-row-info">
+                <div class="workout-row-title">${esc(p.name)}${p.dosage ? ` · ${esc(p.dosage)}` : ''}</div>
+                <div class="workout-row-sub">${typeInfo.label} · ${(p.times || []).join(', ')}</div>
+              </div>
+              <button type="button" class="delete-btn" data-action="delete-pill-item" data-pill-id="${esc(p.id)}" title="Remove">🗑️</button>
+            </div>
+          `;
+        })
+        .join('')
+    : `<div style="font-size:0.8rem;color:var(--ink-soft);font-weight:700;padding:8px;text-align:center;background:#FAF8FC;border-radius:12px;">
+         No pills added yet — tap “+ Add Pill” to add prescriptions, vitamins, or supplements!
+       </div>`;
+
+  const themeChipsHtml = THEMES.map(
+    (t) => `
+      <button type="button" class="theme-chip ${me.theme === t.id ? 'selected' : ''}" data-action="pick-theme" data-theme="${t.id}">
+        <span class="theme-swatch" style="background:${t.primary};"></span>
+        <span>${t.label.replace('iOS ', '')}</span>
+      </button>
+    `
+  ).join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">⚙️ Settings & Routine</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <form class="form-stack" id="form-settings">
+      <!-- Profile & Theme -->
+      <div class="field-row-2">
+        <div class="field">
+          <label>My Name</label>
+          <input type="text" name="name" value="${esc(me.name)}" maxlength="24" required />
+        </div>
+        <div class="field">
+          <label>Avatar</label>
+          <select name="avatar">
+            ${AVATARS.map((av) => `<option value="${av}" ${me.avatar === av ? 'selected' : ''}>${av}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>App Color Theme</label>
+        <div class="theme-dots">${themeChipsHtml}</div>
+      </div>
+
+      <!-- Pills & Supplements Manager -->
+      <div class="settings-section-title">
+        <span>💊 Pills & Supplements</span>
+        <button type="button" class="link-btn" data-action="open-add-pill-from-settings">+ Add Pill</button>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-title">Track daily pills / vitamins</div>
+          <div class="toggle-sub">Turn off if you don’t take any pills</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" name="takesPills" data-action="toggle-takes-pills" ${me.takesPills ? 'checked' : ''} />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      ${
+        me.takesPills
+          ? `<div class="pill-config-list">${pillsRowsHtml}</div>
+             <div class="toggle-row">
+               <div>
+                 <div class="toggle-title">📸 Snap photo proof of pill</div>
+                 <div class="toggle-sub">Ask for a quick pill photo before unlocking missions</div>
+               </div>
+               <label class="switch">
+                 <input type="checkbox" name="requirePillPhoto" ${me.requirePillPhoto ? 'checked' : ''} />
+                 <span class="slider"></span>
+               </label>
+             </div>`
+          : ''
+      }
+
+      <!-- Missions & Goals -->
+      <div class="settings-section-title"><span>🎯 Health & Mission Goals</span></div>
+
+      <div class="field">
+        <label>Preferred Mission Vibe</label>
+        <select name="missionVibe">
+          <option value="all" ${me.missionVibe === 'all' ? 'selected' : ''}>✨ All Mix (Sweet, Silly, Flirty, Together)</option>
+          <option value="sweet" ${me.missionVibe === 'sweet' ? 'selected' : ''}>💌 Mostly Sweet</option>
+          <option value="silly" ${me.missionVibe === 'silly' ? 'selected' : ''}>😜 Mostly Silly & Fun</option>
+          <option value="flirty" ${me.missionVibe === 'flirty' ? 'selected' : ''}>😘 Mostly Flirty</option>
+          <option value="cozy" ${me.missionVibe === 'cozy' ? 'selected' : ''}>💑 Mostly Cozy Together</option>
+        </select>
+      </div>
+
+      <div class="field-row-2">
+        <div class="field">
+          <label>💧 Water Goal (glasses)</label>
+          <input type="number" name="waterGoalGlasses" min="3" max="20" value="${me.waterGoalGlasses}" required />
+        </div>
+        <div class="field">
+          <label>🏅 Weekly Sport Goal</label>
+          <input type="number" name="weeklySportGoal" min="1" max="14" value="${me.weeklySportGoal}" required />
+        </div>
+      </div>
+
+      <div class="field-row-2">
+        <div class="field">
+          <label>🥤 Glass Size</label>
+          <select name="glassMl">
+            <option value="200" ${me.glassMl === 200 ? 'selected' : ''}>200 ml (7 oz)</option>
+            <option value="250" ${me.glassMl === 250 ? 'selected' : ''}>250 ml (8.5 oz)</option>
+            <option value="330" ${me.glassMl === 330 ? 'selected' : ''}>330 ml (11 oz)</option>
+            <option value="500" ${me.glassMl === 500 ? 'selected' : ''}>500 ml (17 oz)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>📏 Water Units</label>
+          <select name="waterUnit">
+            <option value="ml" ${me.waterUnit !== 'oz' ? 'selected' : ''}>Liters / ml</option>
+            <option value="oz" ${me.waterUnit === 'oz' ? 'selected' : ''}>Ounces (oz)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Reminders & Sound -->
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-title">🔊 Cute Sound Effects</div>
+          <div class="toggle-sub">Pop, water splash & celebration chimes</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" name="soundEnabled" ${me.soundEnabled ? 'checked' : ''} />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      ${
+        me.takesPills && pillsList.length > 0
+          ? `
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-title">🔔 Browser Reminder Alerts</div>
+                <div class="toggle-sub">${notifSupported ? `Status: ${notifPerm}` : 'Use Calendar Export below'}</div>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" data-action="enable-notifications">
+                ${notifPerm === 'granted' ? 'Test 🔔' : 'Enable'}
+              </button>
+            </div>
+            <button type="button" class="btn btn-lavender btn-full" data-action="download-calendar">
+              📅 Export All Pill Reminders to Phone Calendar (.ics)
+            </button>
+          `
+          : ''
+      }
+
+      <button type="button" class="btn btn-soft btn-full" data-action="open-firebase-setup">
+        ☁️ ${syncStatus === 'firebase' ? 'Firebase Cloud Sync Connected 🟢' : 'Set Up Firebase Two-Phone Sync'}
+      </button>
+
+      <button type="submit" class="btn btn-pink btn-full">Save Settings ✅</button>
+
+      <button type="button" class="link-btn" style="color:var(--ink-muted);" data-action="leave-session">
+        Log out / Switch Couple
+      </button>
+    </form>
+  `);
+}
+
+/* ---------- ACTION HANDLERS ---------- */
+
+function handleTakePill(doseKey) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  if (day.doses[doseKey]?.taken) return;
+
+  if (me.requirePillPhoto) {
+    pillTakeDraft = null;
+    openTakePillModal(doseKey);
+    return;
+  }
+  finalizeTakePill(doseKey, null);
+}
+
+function finalizeTakePill(doseKey, pillPhotoDataUrl = null) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  if (day.doses[doseKey]?.taken) return;
+
+  const doseInfo = getScheduledDoses(me).find((d) => d.doseKey === doseKey);
+  day.doses[doseKey] = {
+    taken: true,
+    time: formatTimeNow(),
+    missionDone: false,
+    pillName: doseInfo?.pillName || 'Pill',
+    pillType: doseInfo?.pillType || 'prescription',
+    pillPhotoDataUrl: pillPhotoDataUrl || null
+  };
+  delete snoozedDoses[doseKey];
+  pillTakeDraft = null;
+
+  // Also post pill photo proof straight into the Couple Chat if a photo was snapped!
+  if (pillPhotoDataUrl) {
+    couple.missionFeed = [
+      {
+        id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'pill-proof',
+        fromId: me.id,
+        fromName: me.name,
+        fromAvatar: me.avatar || '🧑',
+        missionTitle: `Took ${doseInfo?.pillName || 'Pill'}`,
+        missionEmoji: doseInfo?.emoji || '💊',
+        slotLabel: 'Pill Proof',
+        proofType: 'photo',
+        photoDataUrl: pillPhotoDataUrl,
+        text: doseInfo?.dosage ? `${doseInfo.pillName} (${doseInfo.dosage}) ✅` : `${doseInfo?.pillName || 'Dose'} taken ✅`,
+        reactions: {},
+        dateKey: getDateKey(),
+        time: formatTimeNow(),
+        timestamp: Date.now()
+      },
+      ...(couple.missionFeed || [])
+    ].slice(0, 30);
+  }
+
+  const mission = assignMissionToDose(couple, me, doseKey);
+
+  playPillPop(me.soundEnabled);
+  launchConfetti(0.5);
+  commitAndRender();
+  openMissionModal({ mode: 'pill', doseKey, mission });
+}
+
+function handleSubmitMissionProof() {
+  if (!missionDraft) return;
+  const me = getMe();
+  const captionEl = document.getElementById('mission-caption-input');
+  if (captionEl) missionDraft.text = captionEl.value.trim();
+
+  const hasPhoto = Boolean(missionDraft.photoDataUrl);
+  const hasAudio = Boolean(missionDraft.audioDataUrl);
+  const hasGame = typeof missionDraft.gameScore === 'number';
+  const hasText = Boolean(missionDraft.text);
+
+  if (!hasPhoto && !hasAudio && !hasGame && !hasText) {
+    if (missionDraft.activeTab === 'photo') {
+      showToast('Snap or upload a photo/screenshot first 📸');
+    } else if (missionDraft.activeTab === 'voice') {
+      showToast('Tap the mic to record a voice note first 🎙️');
+    } else if (missionDraft.activeTab === 'game') {
+      showToast('Play the 12s mini-game first 🎮');
+    } else {
+      showToast('Write a quick message or switch to Photo/Voice/Game 💌');
+    }
+    return;
+  }
+
+  const proof = {
+    proofType: hasPhoto ? 'photo' : hasAudio ? 'voice' : hasGame ? 'game' : 'message',
+    text: missionDraft.text || '',
+    photoDataUrl: missionDraft.photoDataUrl || null,
+    audioDataUrl: missionDraft.audioDataUrl || null,
+    audioDuration: missionDraft.audioDuration || 0,
+    gameScore: hasGame ? missionDraft.gameScore : null
+  };
+
+  const day = ensureMemberDay(me);
+  const nowTime = formatTimeNow();
+  const todayKey = getDateKey();
+  let slotLabel = 'Bonus Mission';
+
+  if (missionDraft.mode === 'pill' && missionDraft.doseKey) {
+    const rec = day.doses?.[missionDraft.doseKey];
+    if (rec && rec.taken) {
+      rec.missionDone = true;
+      rec.proof = proof;
+      slotLabel = rec.pillName || 'Pill Mission';
+    }
+  } else {
+    day.bonusMissionsDone = (day.bonusMissionsDone || 0) + 1;
+  }
+
+  const m = missionDraft.mission;
+  me.completedMissionHistory.unshift({
+    id: m.id,
+    title: m.title,
+    emoji: m.emoji,
+    category: m.category,
+    dateKey: todayKey,
+    time: nowTime,
+    slotLabel
+  });
+  me.completedMissionHistory = me.completedMissionHistory.slice(0, 60);
+
+  // Add to shared Couple Mission Inbox (keep last 20 items to keep Firestore fast)
+  couple.missionFeed = [
+    {
+      id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      fromId: me.id,
+      fromName: me.name,
+      fromAvatar: me.avatar || '🧑',
+      missionTitle: m.title,
+      missionText: m.text || '',
+      missionEmoji: m.emoji || '💌',
+      slotLabel,
+      ...proof,
+      reactions: {},
+      dateKey: todayKey,
+      time: nowTime,
+      timestamp: Date.now()
+    },
+    ...(couple.missionFeed || [])
+  ].slice(0, 20);
+
+  playMissionFanfare(me.soundEnabled);
+  launchConfetti(0.4);
+  closeModal();
+  commitAndRender();
+  showToast('Sent to Couple Inbox & points claimed! 🎉💌');
+}
+
+function handleToggleVoiceRecord() {
+  if (!missionDraft) return;
+  const captionEl = document.getElementById('mission-caption-input');
+  if (captionEl) missionDraft.text = captionEl.value.trim();
+
+  if (missionDraft.isRecording && activeRecorder) {
+    activeRecorder.stop();
+    missionDraft.isRecording = false;
+    return;
+  }
+
+  activeRecorder = new VoiceNoteRecorder({
+    maxSeconds: 15,
+    onTick: (sec) => {
+      if (!missionDraft) return;
+      missionDraft.recSeconds = sec;
+      const el = document.getElementById('voice-status-text');
+      if (el) el.textContent = `Recording… ${sec}s / 15s (Tap to stop)`;
+    },
+    onComplete: ({ audioDataUrl, durationSec }) => {
+      if (!missionDraft) return;
+      missionDraft.isRecording = false;
+      missionDraft.audioDataUrl = audioDataUrl;
+      missionDraft.audioDuration = durationSec;
+      activeRecorder = null;
+      openMissionModal({
+        mode: missionDraft.mode,
+        doseKey: missionDraft.doseKey,
+        mission: missionDraft.mission,
+        initialTab: 'voice'
+      });
+    },
+    onError: (msg) => {
+      if (missionDraft) missionDraft.isRecording = false;
+      activeRecorder = null;
+      showToast(msg);
+      if (missionDraft) {
+        openMissionModal({
+          mode: missionDraft.mode,
+          doseKey: missionDraft.doseKey,
+          mission: missionDraft.mission,
+          initialTab: 'voice'
+        });
+      }
+    }
+  });
+
+  missionDraft.isRecording = true;
+  missionDraft.recSeconds = 0;
+  openMissionModal({
+    mode: missionDraft.mode,
+    doseKey: missionDraft.doseKey,
+    mission: missionDraft.mission,
+    initialTab: 'voice'
+  });
+  activeRecorder.start();
+}
+
+function handleStartMiniGame() {
+  if (!missionDraft) return;
+  const me = getMe();
+  const arenaEl = document.getElementById('game-arena');
+  const scoreEl = document.getElementById('game-score-val');
+  const timeEl = document.getElementById('game-time-val');
+  if (!arenaEl) return;
+
+  if (activeGame) activeGame.stop();
+  activeGame = new HeartCatchGame({
+    arenaEl,
+    scoreEl,
+    timeEl,
+    soundEnabled: me.soundEnabled,
+    onFinish: (finalScore) => {
+      if (!missionDraft) return;
+      missionDraft.gameScore = finalScore;
+      const captionEl = document.getElementById('mission-caption-input');
+      if (captionEl) missionDraft.text = captionEl.value.trim();
+      openMissionModal({
+        mode: missionDraft.mode,
+        doseKey: missionDraft.doseKey,
+        mission: missionDraft.mission,
+        initialTab: 'game'
+      });
+      showToast(`Scored ${finalScore} pts! Tap Send to share 🏆`);
+    }
+  });
+  activeGame.start();
+}
+
+function handleReactFeed(feedId, emoji) {
+  const me = getMe();
+  const item = (couple.missionFeed || []).find((f) => f.id === feedId);
+  if (!item) return;
+  if (!item.reactions) item.reactions = {};
+  const list = Array.isArray(item.reactions[emoji]) ? item.reactions[emoji] : [];
+  if (list.includes(me.id)) {
+    item.reactions[emoji] = list.filter((id) => id !== me.id);
+  } else {
+    item.reactions[emoji] = [...list, me.id];
+    playPillPop(me.soundEnabled);
+  }
+  commitAndRender();
+}
+
+function handleCompletePillMission(doseKey, closeAfter = false) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  const rec = day.doses?.[doseKey];
+  if (!rec?.taken || !rec.mission || rec.missionDone) return;
+
+  rec.missionDone = true;
+  me.completedMissionHistory.unshift({
+    id: rec.mission.id,
+    title: rec.mission.title,
+    emoji: rec.mission.emoji,
+    category: rec.mission.category,
+    dateKey: getDateKey(),
+    time: formatTimeNow(),
+    slotLabel: rec.pillName || 'Pill Mission'
+  });
+  me.completedMissionHistory = me.completedMissionHistory.slice(0, 60);
+
+  playMissionFanfare(me.soundEnabled);
+  launchConfetti(0.4);
+  if (closeAfter) closeModal();
+  commitAndRender();
+  showToast('Mission complete! Points added 🎉💕');
+}
+
+function handleRerollPillMission(doseKey, reopenModal = false) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  const oldId = day.doses?.[doseKey]?.mission?.id;
+  const newMission = assignMissionToDose(couple, me, doseKey, oldId);
+  playPillPop(me.soundEnabled);
+  commitAndRender();
+  if (reopenModal) {
+    openMissionModal({ mode: 'pill', doseKey, mission: newMission });
+  } else {
+    showToast('Swapped for a fresh mission! 🎲');
+  }
+}
+
+function handleUndoPill(doseKey) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  delete day.doses[doseKey];
+  closeModal();
+  commitAndRender();
+  showToast('Dose status reset');
+}
+
+function postWaterToChat(me, glasses, goal, hitGoal) {
+  const vol = formatWaterVolume(glasses, me.glassMl, me.waterUnit);
+  const text = hitGoal
+    ? `Hit my daily water goal! ${glasses} / ${goal} glasses (${vol}) 👑`
+    : `Logged water — ${glasses} / ${goal} glasses (${vol}) today`;
+  const title = hitGoal ? 'Hydration Goal!' : 'Water Update';
+  const now = Date.now();
+  const feed = couple.missionFeed || [];
+  const latest = feed[0];
+
+  // If the newest chat bubble is already this user's water update within 5 minutes, update it in place
+  if (
+    latest &&
+    latest.kind === 'water-log' &&
+    latest.fromId === me.id &&
+    now - (latest.timestamp || 0) < 5 * 60 * 1000
+  ) {
+    latest.missionTitle = title;
+    latest.text = text;
+    latest.time = formatTimeNow();
+    latest.timestamp = now;
+    return;
+  }
+
+  couple.missionFeed = [
+    {
+      id: `feed_${now}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'water-log',
+      fromId: me.id,
+      fromName: me.name,
+      fromAvatar: me.avatar || '🧑',
+      missionTitle: title,
+      missionEmoji: '💧',
+      proofType: 'message',
+      text,
+      reactions: {},
+      dateKey: getDateKey(),
+      time: formatTimeNow(),
+      timestamp: now
+    },
+    ...feed
+  ].slice(0, 35);
+}
+
+function handleAddWater(delta) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  const prev = day.waterGlasses;
+  const next = Math.max(0, Math.min(25, prev + delta));
+  if (next === prev) return;
+  day.waterGlasses = next;
+  const goal = me.waterGoalGlasses || 8;
+  if (delta > 0) {
+    playWaterDrop(me.soundEnabled);
+    const hitGoal = prev < goal && next >= goal;
+    postWaterToChat(me, next, goal, hitGoal);
+    if (hitGoal) {
+      launchConfetti(0.45);
+      showToast('Hydration goal reached! 💧👑');
+    } else {
+      showToast(`+${delta} glass${delta > 1 ? 'es' : ''} logged! 💧`);
+    }
+  }
+  commitAndRender();
+}
+
+function handleSetWater(count) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  const prev = day.waterGlasses;
+  day.waterGlasses = Math.max(0, Math.min(25, count));
+  const goal = me.waterGoalGlasses || 8;
+  if (day.waterGlasses > prev) {
+    playWaterDrop(me.soundEnabled);
+    const hitGoal = prev < goal && day.waterGlasses >= goal;
+    postWaterToChat(me, day.waterGlasses, goal, hitGoal);
+    if (hitGoal) {
+      launchConfetti(0.45);
+      showToast('Hydration goal reached! 💧👑');
+    }
+  }
+  commitAndRender();
+}
+
+function handleSpinBonusMission() {
+  const me = getMe();
+  const mission = pickRandomMission(couple.sharedMissions, couple.recentMissionIds);
+  couple.recentMissionIds = [
+    mission.id,
+    ...(couple.recentMissionIds || []).filter((id) => id !== mission.id)
+  ].slice(0, 10);
+  persistCouple();
+  playPillPop(me.soundEnabled);
+  openMissionModal({ mode: 'bonus', mission });
+}
+
+function handleCompleteBonusMission(missionId) {
+  const me = getMe();
+  const day = ensureMemberDay(me);
+  const found = couple.sharedMissions.find((m) => m.id === missionId) || couple.sharedMissions[0];
+  day.bonusMissionsDone = (day.bonusMissionsDone || 0) + 1;
+  me.completedMissionHistory.unshift({
+    id: found.id,
+    title: found.title,
+    emoji: found.emoji,
+    category: found.category,
+    dateKey: getDateKey(),
+    time: formatTimeNow(),
+    slotLabel: 'Bonus Mission'
+  });
+  me.completedMissionHistory = me.completedMissionHistory.slice(0, 60);
+
+  playMissionFanfare(me.soundEnabled);
+  launchConfetti(0.4);
+  closeModal();
+  commitAndRender();
+  showToast('Bonus mission done! +5 pts 💖');
+}
+
+function openCheerModal() {
+  const me = getMe();
+  const partner = getPartner(couple, me.id);
+  const partnerName = partner ? partner.name : 'your partner';
+  const presets = [
+    { emoji: '💕', text: 'So proud of you today!' },
+    { emoji: '💧', text: 'Hydration check — drink some water!' },
+    { emoji: '💊', text: 'Friendly pill reminder, cutie!' },
+    { emoji: '🏋️', text: 'Go crush your workout today!' },
+    { emoji: '😘', text: 'Sending you a giant hug & kiss!' },
+    { emoji: '🌟', text: 'You’re doing amazing, keep going!' }
+  ];
+
+  const presetBtnsHtml = presets
+    .map(
+      (p) => `
+      <button
+        type="button"
+        class="workout-row"
+        style="border:1.5px solid var(--border);cursor:pointer;text-align:left;width:100%;background:#FFF9FB;"
+        data-action="send-preset-cheer"
+        data-emoji="${p.emoji}"
+        data-text="${esc(p.text)}"
+      >
+        <div class="partner-avatar" style="width:36px;height:36px;font-size:1.2rem;">${p.emoji}</div>
+        <div class="workout-row-info">
+          <div class="workout-row-title">${esc(p.text)}</div>
+          <div class="workout-row-sub">Tap to send to ${esc(partnerName)}</div>
+        </div>
+        <span style="font-size:0.9rem;">➤</span>
+      </button>
+    `
+    )
+    .join('');
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title">💕 Send a Cheer to ${esc(partnerName)}</h3>
+      <button class="icon-btn" data-action="close-modal">✕</button>
+    </div>
+    <div class="form-stack">
+      ${presetBtnsHtml}
+      <form class="form-stack" id="form-custom-cheer" style="margin-top:4px;padding-top:10px;border-top:1px solid var(--border);">
+        <div class="field">
+          <label>Or write your own custom cheer ✨</label>
+          <div style="display:flex;gap:8px;">
+            <select name="emoji" style="width:72px;flex-shrink:0;text-align:center;">
+              <option value="💕">💕</option>
+              <option value="😘">😘</option>
+              <option value="💧">💧</option>
+              <option value="💊">💊</option>
+              <option value="🔥">🔥</option>
+              <option value="🌟">🌟</option>
+              <option value="🎉">🎉</option>
+              <option value="🤗">🤗</option>
+            </select>
+            <input type="text" name="text" placeholder="Type a sweet nudge or cheer..." maxlength="120" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-pink btn-full">Send Custom Cheer 💕</button>
+      </form>
+    </div>
+  `);
+}
+
+function sendCheerMessage(emoji, text) {
+  const me = getMe();
+  const cleanText = String(text || '').trim();
+  if (!cleanText) return;
+
+  couple.cheers = [
+    {
+      id: `ch_${Date.now()}`,
+      fromId: me.id,
+      fromName: me.name,
+      emoji: emoji || '💕',
+      text: cleanText,
+      timestamp: Date.now()
+    },
+    ...(couple.cheers || [])
+  ].slice(0, 15);
+
+  couple.missionFeed = [
+    {
+      id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'pill-proof',
+      fromId: me.id,
+      fromName: me.name,
+      fromAvatar: me.avatar || '🧑',
+      missionTitle: 'Cheer',
+      missionEmoji: emoji || '💕',
+      proofType: 'message',
+      text: cleanText,
+      reactions: {},
+      dateKey: getDateKey(),
+      time: formatTimeNow(),
+      timestamp: Date.now()
+    },
+    ...(couple.missionFeed || [])
+  ].slice(0, 30);
+
+  playPillPop(me.soundEnabled);
+  launchConfetti(0.5);
+  closeModal();
+  commitAndRender();
+  showToast(`Sent cheer: “${cleanText}” ${emoji || '💕'}`);
+}
+
+function handleSendCheer() {
+  openCheerModal();
+}
+
+function handleAddDemoPartner() {
+  const me = getMe();
+  if (getPartner(couple, me.id)) {
+    showToast('Partner already in this couple!');
+    return;
+  }
+  const partnerTakesPills = !me.takesPills;
+  const demoPartner = createMember({
+    name: partnerTakesPills ? 'Alex' : 'Sam',
+    avatar: partnerTakesPills ? '🧑' : '👩',
+    takesPills: partnerTakesPills,
+    theme: partnerTakesPills ? 'mint' : 'coral'
+  });
+  couple.members[demoPartner.id] = demoPartner;
+  session = { userId: demoPartner.id, coupleCode: couple.code };
+  saveSession(session);
+  closeModal();
+  commitAndRender();
+  showToast(`Switched to ${demoPartner.name}!`);
+}
+
+async function handleEnableNotifications() {
+  const me = getMe();
+  if (!('Notification' in window)) {
+    showToast('Use Calendar Export (.ics) for phone alerts 📅');
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    new Notification('💊 PillPop Test Alert!', {
+      body: `Hey ${me.name}! Time for your pill & a cute mission 💕`
+    });
+    showToast('Test notification sent! 🔔');
+    return;
+  }
+  const res = await Notification.requestPermission();
+  if (res === 'granted') {
+    new Notification('💊 PillPop Reminders Active!', {
+      body: `We’ll remind ${me.name} on schedule 💕`
+    });
+    openSettingsModal();
+    showToast('Notifications enabled! 🔔');
+  } else {
+    showToast('Permission blocked — try Calendar Export 📅');
+  }
+}
+
+function checkPillReminders() {
+  const me = getMe();
+  const doses = getScheduledDoses(me);
+  if (!me || !doses.length) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  const todayKey = getDateKey();
+  const day = ensureMemberDay(me, todayKey);
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+
+  for (const dose of doses) {
+    if (day.doses?.[dose.doseKey]?.taken) continue;
+    const slotKey = `${todayKey}_${dose.doseKey}`;
+    if (me.notifiedSlots[slotKey]) continue;
+
+    if (nowMins >= dose.sortMins && nowMins <= dose.sortMins + 15) {
+      me.notifiedSlots[slotKey] = true;
+      persistCouple();
+      new Notification(`${dose.emoji} Time for ${dose.pillName}!`, {
+        body: `Hey ${me.name}, take your ${dose.pillName}, snap a quick photo of it & unlock your mission! 💊📸`
+      });
+    }
+  }
+}
+
+/* ---------- GLOBAL EVENTS ---------- */
+
+document.addEventListener('click', async (e) => {
+  const tabBtn = e.target.closest('.tab-item');
+  if (tabBtn) {
+    currentTab = tabBtn.dataset.tab;
+    renderApp();
+    mainEl.scrollTop = 0;
+    return;
+  }
+
+  if (e.target === modalBackdrop) {
+    closeModal();
+    return;
+  }
+
+  // Onboarding pickers
+  const obAvatar = e.target.closest('[data-onboard-avatar]');
+  if (obAvatar) {
+    const savedName = document.getElementById('onboard-name')?.value || '';
+    onboardingState.avatar = obAvatar.dataset.onboardAvatar;
+    renderOnboarding();
+    const el = document.getElementById('onboard-name');
+    if (el) el.value = savedName;
+    return;
+  }
+
+  const obPills = e.target.closest('[data-onboard-pills]');
+  if (obPills) {
+    const savedName = document.getElementById('onboard-name')?.value || '';
+    onboardingState.takesPills = obPills.dataset.onboardPills === 'yes';
+    renderOnboarding();
+    const el = document.getElementById('onboard-name');
+    if (el) el.value = savedName;
+    return;
+  }
+
+  const obMode = e.target.closest('[data-onboard-mode]');
+  if (obMode) {
+    const savedName = document.getElementById('onboard-name')?.value || '';
+    onboardingState.mode = obMode.dataset.onboardMode;
+    renderOnboarding();
+    const el = document.getElementById('onboard-name');
+    if (el) el.value = savedName;
+    return;
+  }
+
+  // Add Pill modal chip pickers
+  const pillTypePick = e.target.closest('[data-pill-type-pick]');
+  if (pillTypePick) {
+    const form = document.getElementById('form-add-pill');
+    const savedName = form?.querySelector('[name="name"]')?.value || '';
+    const savedDose = form?.querySelector('[name="dosage"]')?.value || '';
+    const ret = form?.dataset.returnSettings === '1';
+    pillDraftState.type = pillTypePick.dataset.pillTypePick;
+    openAddPillModal(ret);
+    const nf = document.getElementById('form-add-pill');
+    if (nf) {
+      nf.querySelector('[name="name"]').value = savedName;
+      nf.querySelector('[name="dosage"]').value = savedDose;
+    }
+    return;
+  }
+
+  const pillFreqPick = e.target.closest('[data-pill-freq]');
+  if (pillFreqPick) {
+    const form = document.getElementById('form-add-pill');
+    const savedName = form?.querySelector('[name="name"]')?.value || '';
+    const savedDose = form?.querySelector('[name="dosage"]')?.value || '';
+    const ret = form?.dataset.returnSettings === '1';
+    pillDraftState.freq = Number(pillFreqPick.dataset.pillFreq) || 1;
+    openAddPillModal(ret);
+    const nf = document.getElementById('form-add-pill');
+    if (nf) {
+      nf.querySelector('[name="name"]').value = savedName;
+      nf.querySelector('[name="dosage"]').value = savedDose;
+    }
+    return;
+  }
+
+  // Modal chip selectors
+  const sportChip = e.target.closest('[data-sport-pick]');
+  if (sportChip) {
+    document.querySelectorAll('#sport-type-chips .chip').forEach((c) => c.classList.remove('selected'));
+    sportChip.classList.add('selected');
+    const inp = document.getElementById('sport-type-input');
+    if (inp) inp.value = sportChip.dataset.sportPick;
+    return;
+  }
+
+  const minChip = e.target.closest('[data-min-pick]');
+  if (minChip) {
+    document.querySelectorAll('#sport-min-chips .chip').forEach((c) => c.classList.remove('selected'));
+    minChip.classList.add('selected');
+    const inp = document.getElementById('sport-min-input');
+    if (inp) inp.value = minChip.dataset.minPick;
+    return;
+  }
+
+  const emojiChip = e.target.closest('[data-emoji-pick]');
+  if (emojiChip) {
+    document.querySelectorAll('#mission-emoji-chips .chip').forEach((c) => c.classList.remove('selected'));
+    emojiChip.classList.add('selected');
+    const inp = document.getElementById('mission-emoji-input');
+    if (inp) inp.value = emojiChip.dataset.emojiPick;
+    return;
+  }
+
+  const actionEl = e.target.closest('[data-action]');
+  if (!actionEl) return;
+  const action = actionEl.dataset.action;
+
+  switch (action) {
+    case 'take-pill':
+      handleTakePill(actionEl.dataset.dose);
+      break;
+    case 'confirm-take-pill-with-photo':
+      if (!pillTakeDraft) break;
+      if (!pillTakeDraft.photoDataUrl) {
+        document.getElementById('pill-proof-photo-input')?.click();
+        showToast('Snap or pick a photo of your pill 📸');
+        break;
+      }
+      finalizeTakePill(pillTakeDraft.doseKey, pillTakeDraft.photoDataUrl);
+      break;
+    case 'confirm-take-pill-skip-photo':
+      if (!pillTakeDraft) break;
+      finalizeTakePill(pillTakeDraft.doseKey, null);
+      break;
+    case 'snooze-dose': {
+      const dk = actionEl.dataset.dose;
+      snoozedDoses[dk] = Date.now() + 15 * 60 * 1000;
+      renderApp();
+      showToast('Reminder snoozed for 15 minutes ⏰');
+      break;
+    }
+    case 'view-or-undo-pill': {
+      const doseKey = actionEl.dataset.dose;
+      const day = ensureMemberDay(getMe());
+      const rec = day.doses?.[doseKey];
+      if (rec?.mission) openMissionModal({ mode: 'pill', doseKey, mission: rec.mission });
+      break;
+    }
+    case 'submit-mission-proof':
+      handleSubmitMissionProof();
+      break;
+    case 'switch-proof-tab': {
+      if (!missionDraft) break;
+      const captionEl = document.getElementById('mission-caption-input');
+      if (captionEl) missionDraft.text = captionEl.value.trim();
+      openMissionModal({
+        mode: missionDraft.mode,
+        doseKey: missionDraft.doseKey,
+        mission: missionDraft.mission,
+        initialTab: actionEl.dataset.proofTab
+      });
+      break;
+    }
+    case 'toggle-voice-record':
+      handleToggleVoiceRecord();
+      break;
+    case 'start-mini-game':
+      handleStartMiniGame();
+      break;
+    case 'react-feed':
+      handleReactFeed(actionEl.dataset.feedId, actionEl.dataset.emoji);
+      break;
+    case 'open-mission-stash':
+      openMissionStashModal();
+      break;
+    case 'open-chat-voice': {
+      const voiceMission = {
+        id: `voice_chat_${Date.now()}`,
+        title: 'Quick Voice Note',
+        text: 'Record a voice message straight into your Couple Chat 🎙️',
+        emoji: '🎙️',
+        category: 'sweet',
+        actionType: 'voice'
+      };
+      openMissionModal({ mode: 'bonus', mission: voiceMission, initialTab: 'voice' });
+      break;
+    }
+    case 'play-game-challenge': {
+      const gameMission =
+        couple.sharedMissions.find((m) => m.actionType === 'game') || {
+          id: 'game_bonus',
+          title: 'Heart Catch Challenge!',
+          text: 'Beat your partner’s high score in 12 seconds! 🎮💖',
+          emoji: '🎮',
+          category: 'silly',
+          actionType: 'game'
+        };
+      openMissionModal({ mode: 'bonus', mission: gameMission, initialTab: 'game' });
+      break;
+    }
+    case 'zoom-photo':
+      openModal(`
+        <div class="modal-header">
+          <h3 class="modal-title">📸 Mission Photo</h3>
+          <button class="icon-btn" data-action="close-modal">✕</button>
+        </div>
+        <img src="${actionEl.dataset.src}" alt="Mission photo" style="width:100%;border-radius:16px;display:block;" />
+      `);
+      break;
+    case 'complete-pill-mission':
+      handleCompletePillMission(actionEl.dataset.dose, false);
+      break;
+    case 'complete-pill-mission-modal':
+      handleCompletePillMission(actionEl.dataset.dose, true);
+      break;
+    case 'reroll-pill-mission':
+      handleRerollPillMission(actionEl.dataset.dose, false);
+      break;
+    case 'reroll-pill-mission-modal':
+      handleRerollPillMission(actionEl.dataset.dose, true);
+      break;
+    case 'undo-pill':
+      handleUndoPill(actionEl.dataset.dose);
+      break;
+    case 'open-add-pill':
+      pillDraftState = { type: 'vitamin', freq: 1 };
+      openAddPillModal(false);
+      break;
+    case 'open-add-pill-from-settings':
+      pillDraftState = { type: 'vitamin', freq: 1 };
+      openAddPillModal(true);
+      break;
+    case 'open-settings':
+      openSettingsModal();
+      break;
+    case 'delete-pill-item': {
+      const me = getMe();
+      const id = actionEl.dataset.pillId;
+      me.pillsConfig = (me.pillsConfig || []).filter((p) => p.id !== id);
+      if (me.pillsConfig.length === 0) me.takesPills = false;
+      commitAndRender();
+      openSettingsModal();
+      showToast('Pill removed from schedule');
+      break;
+    }
+    case 'pick-theme': {
+      const me = getMe();
+      me.theme = actionEl.dataset.theme;
+      applyTheme(me.theme);
+      commitAndRender();
+      openSettingsModal();
+      break;
+    }
+    case 'add-water':
+      handleAddWater(Number(actionEl.dataset.amount) || 1);
+      break;
+    case 'set-water-glasses':
+      handleSetWater(Number(actionEl.dataset.count) || 0);
+      break;
+    case 'switch-tab':
+      currentTab = actionEl.dataset.tab;
+      renderApp();
+      mainEl.scrollTop = 0;
+      break;
+    case 'open-score-breakdown':
+      openScoreBreakdownModal();
+      break;
+    case 'open-log-sport':
+      openLogSportModal(actionEl.dataset.sport || 'walk');
+      break;
+    case 'delete-workout': {
+      const me = getMe();
+      me.workouts = me.workouts.filter((w) => w.id !== actionEl.dataset.id);
+      commitAndRender();
+      showToast('Workout removed');
+      break;
+    }
+    case 'spin-bonus-mission':
+      handleSpinBonusMission();
+      break;
+    case 'complete-bonus-mission':
+      handleCompleteBonusMission(actionEl.dataset.missionId);
+      break;
+    case 'open-add-mission':
+      openAddMissionModal();
+      break;
+    case 'delete-mission':
+      couple.sharedMissions = couple.sharedMissions.filter((m) => m.id !== actionEl.dataset.id);
+      commitAndRender();
+      showToast('Custom mission deleted');
+      break;
+    case 'send-cheer':
+      handleSendCheer();
+      break;
+    case 'send-preset-cheer':
+      sendCheerMessage(actionEl.dataset.emoji, actionEl.dataset.text);
+      break;
+    case 'open-couple-modal':
+      openCoupleModal();
+      break;
+    case 'open-firebase-setup':
+      openFirebaseSetupModal();
+      break;
+    case 'clear-firebase-config':
+      saveFirebaseConfig(null);
+      syncStatus = 'local';
+      closeModal();
+      await startSessionSync();
+      showToast('Switched to Local Preview Mode');
+      break;
+    case 'copy-code':
+      navigator.clipboard?.writeText(couple.code).catch(() => {});
+      showToast(`Couple Code ${couple.code} copied! 📋`);
+      break;
+    case 'copy-invite': {
+      const link = `${window.location.origin}${window.location.pathname}?couple=${couple.code}`;
+      navigator.clipboard?.writeText(link).catch(() => {});
+      showToast('Invite link copied! Send it to your partner 💌');
+      break;
+    }
+    case 'add-demo-partner':
+      handleAddDemoPartner();
+      break;
+    case 'switch-profile': {
+      const uid = actionEl.dataset.userId;
+      if (couple.members?.[uid]) {
+        session = { userId: uid, coupleCode: couple.code };
+        saveSession(session);
+        closeModal();
+        renderApp();
+        showToast(`Switched to ${couple.members[uid].name}!`);
+      }
+      break;
+    }
+    case 'enable-notifications':
+      handleEnableNotifications();
+      break;
+    case 'download-calendar': {
+      const ok = downloadPillCalendar(getMe());
+      showToast(ok ? 'Calendar file downloaded! Open it on your phone 📅' : 'Add at least 1 pill first');
+      break;
+    }
+    case 'leave-session':
+      stopCoupleSubscription();
+      session = null;
+      couple = null;
+      saveSession(null);
+      closeModal();
+      renderApp();
+      showToast('Signed out — create or join a couple anytime');
+      break;
+    case 'close-modal':
+      closeModal();
+      break;
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'pill-proof-photo-input' && e.target.files?.[0] && pillTakeDraft) {
+    try {
+      const dataUrl = await compressImageFile(e.target.files[0]);
+      pillTakeDraft.photoDataUrl = dataUrl;
+      openTakePillModal(pillTakeDraft.doseKey);
+      showToast('Pill photo ready! Tap Confirm to unlock your mission 📸');
+    } catch {
+      showToast('Could not read that photo — try again');
+    }
+    return;
+  }
+
+  if (e.target.id === 'chat-photo-input' && e.target.files?.[0]) {
+    try {
+      const me = getMe();
+      const dataUrl = await compressImageFile(e.target.files[0]);
+      couple.missionFeed = [
+        {
+          id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          kind: 'chat',
+          fromId: me.id,
+          fromName: me.name,
+          fromAvatar: me.avatar || '🧑',
+          proofType: 'photo',
+          photoDataUrl: dataUrl,
+          text: '',
+          reactions: {},
+          dateKey: getDateKey(),
+          time: formatTimeNow(),
+          timestamp: Date.now()
+        },
+        ...(couple.missionFeed || [])
+      ].slice(0, 30);
+      playPillPop(me.soundEnabled);
+      commitAndRender();
+      showToast('Photo sent in chat! 📸');
+    } catch {
+      showToast('Could not send that photo');
+    }
+    return;
+  }
+
+  if (e.target.id === 'mission-photo-input' && e.target.files?.[0] && missionDraft) {
+    try {
+      const captionEl = document.getElementById('mission-caption-input');
+      if (captionEl) missionDraft.text = captionEl.value.trim();
+      const dataUrl = await compressImageFile(e.target.files[0]);
+      missionDraft.photoDataUrl = dataUrl;
+      openMissionModal({
+        mode: missionDraft.mode,
+        doseKey: missionDraft.doseKey,
+        mission: missionDraft.mission,
+        initialTab: 'photo'
+      });
+      showToast('Photo attached! 📸');
+    } catch {
+      showToast('Could not process that image — try another photo');
+    }
+    return;
+  }
+
+  const toggleMission = e.target.closest('[data-action="toggle-mission"]');
+  if (toggleMission && couple) {
+    const found = couple.sharedMissions.find((m) => m.id === toggleMission.dataset.id);
+    if (found) {
+      found.enabled = toggleMission.checked;
+      commitAndRender();
+    }
+    return;
+  }
+
+  const togglePills = e.target.closest('[data-action="toggle-takes-pills"]');
+  if (togglePills && couple) {
+    const me = getMe();
+    me.takesPills = togglePills.checked;
+    if (me.takesPills && (!me.pillsConfig || me.pillsConfig.length === 0)) {
+      me.pillsConfig = [createPillItem()];
+    }
+    commitAndRender();
+    openSettingsModal();
+  }
+});
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'form-custom-cheer') {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    sendCheerMessage(String(fd.get('emoji') || '💕'), String(fd.get('text') || ''));
+    return;
+  }
+
+  if (e.target.id === 'form-chat-send') {
+    e.preventDefault();
+    const me = getMe();
+    const fd = new FormData(e.target);
+    const text = String(fd.get('message') || '').trim();
+    if (!text) return;
+
+    couple.missionFeed = [
+      {
+        id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'chat',
+        fromId: me.id,
+        fromName: me.name,
+        fromAvatar: me.avatar || '🧑',
+        proofType: 'message',
+        text,
+        reactions: {},
+        dateKey: getDateKey(),
+        time: formatTimeNow(),
+        timestamp: Date.now()
+      },
+      ...(couple.missionFeed || [])
+    ].slice(0, 30);
+
+    playPillPop(me.soundEnabled);
+    commitAndRender();
+    return;
+  }
+
+  if (e.target.id === 'form-onboarding') {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const name = String(fd.get('name') || '').trim() || 'Me';
+    const member = createMember({
+      name,
+      avatar: onboardingState.avatar,
+      takesPills: onboardingState.takesPills
+    });
+
+    if (onboardingState.mode === 'join') {
+      const code = normalizeCoupleCode(fd.get('joinCode'));
+      if (code.length < 4) {
+        showToast('Please enter a valid Couple Code');
+        return;
+      }
+      const existing = await fetchCoupleRoom(code);
+      if (!existing) {
+        showToast('Couple Code not found! Check the code or Firebase sync.');
+        return;
+      }
+      couple = normalizeCoupleDoc(existing);
+      couple.members[member.id] = member;
+      session = { userId: member.id, coupleCode: code };
+      saveSession(session);
+      await persistCouple();
+      await startSessionSync();
+      launchConfetti(0.5);
+      showToast(`Joined couple ${code}! 💕`);
+    } else {
+      const code = generateCoupleCode();
+      couple = createCoupleDoc(code, member);
+      session = { userId: member.id, coupleCode: code };
+      saveSession(session);
+      await persistCouple();
+      await startSessionSync();
+      launchConfetti(0.5);
+      showToast(`Couple Code ${code} created! 🎉`);
+    }
+    return;
+  }
+
+  if (e.target.id === 'form-add-pill') {
+    e.preventDefault();
+    const me = getMe();
+    const fd = new FormData(e.target);
+    const name = String(fd.get('name') || '').trim() || 'Vitamin';
+    const dosage = String(fd.get('dosage') || '').trim();
+    const type = String(fd.get('type') || 'vitamin');
+    const freq = Math.max(1, Math.min(3, Number(fd.get('freq')) || 1));
+    const times = [];
+    for (let i = 0; i < freq; i++) {
+      times.push(String(fd.get(`time_${i}`) || '09:00'));
+    }
+
+    if (!Array.isArray(me.pillsConfig)) me.pillsConfig = [];
+    me.pillsConfig.push(createPillItem({ name, type, dosage, times }));
+    me.takesPills = true;
+
+    const returnToSettings = e.target.dataset.returnSettings === '1';
+    playPillPop(me.soundEnabled);
+    commitAndRender();
+    if (returnToSettings) openSettingsModal();
+    else closeModal();
+    showToast(`Added ${name} (${freq}×/day) 💊`);
+    return;
+  }
+
+  if (e.target.id === 'form-firebase-config') {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const raw = String(fd.get('configJson') || '').trim();
+    try {
+      const cleaned = raw
+        .replace(/^const\s+\w+\s*=\s*/i, '')
+        .replace(/;\s*$/, '')
+        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+        .replace(/'/g, '"');
+      const parsed = JSON.parse(cleaned);
+      if (!parsed.apiKey || !parsed.projectId) {
+        showToast('Config must include apiKey and projectId');
+        return;
+      }
+      saveFirebaseConfig(parsed);
+      closeModal();
+      if (couple && session) {
+        await persistCouple();
+        await startSessionSync();
+      } else {
+        renderApp();
+      }
+      showToast('Firebase connected! Live sync enabled 🟢');
+    } catch {
+      showToast('Could not read JSON — paste the firebaseConfig { ... } block');
+    }
+    return;
+  }
+
+  if (e.target.id === 'form-log-sport') {
+    e.preventDefault();
+    const me = getMe();
+    const fd = new FormData(e.target);
+    const type = String(fd.get('type') || 'walk');
+    const minutes = Math.max(5, Math.min(300, Number(fd.get('minutes')) || 30));
+    const dateKey = String(fd.get('dateKey') || getDateKey());
+    const note = String(fd.get('note') || '').trim();
+
+    me.workouts.push({
+      id: `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dateKey,
+      type,
+      minutes,
+      note,
+      timestamp: Date.now()
+    });
+
+    const sp = SPORTS.find((s) => s.id === type) || SPORTS[0];
+    const weekSummary = getWeeklySportSummary(me);
+    const sportGoal = Math.max(1, me.weeklySportGoal || 4);
+    couple.missionFeed = [
+      {
+        id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'sport-log',
+        fromId: me.id,
+        fromName: me.name,
+        fromAvatar: me.avatar || '🧑',
+        missionTitle: `${sp.label} · ${minutes} min`,
+        missionEmoji: sp.emoji,
+        proofType: 'message',
+        text: `${note ? `${note} · ` : ''}${weekSummary.totalSessions}/${sportGoal} workouts this week 💪`,
+        reactions: {},
+        dateKey,
+        time: formatTimeNow(),
+        timestamp: Date.now()
+      },
+      ...(couple.missionFeed || [])
+    ].slice(0, 35);
+
+    playSportChime(me.soundEnabled);
+    launchConfetti(0.5);
+    closeModal();
+    commitAndRender();
+    showToast(`${sp.emoji} ${sp.label} (${minutes}m) logged! 💪`);
+    return;
+  }
+
+  if (e.target.id === 'form-add-mission') {
+    e.preventDefault();
+    const me = getMe();
+    const fd = new FormData(e.target);
+    const title = String(fd.get('title') || '').trim();
+    const text = String(fd.get('text') || '').trim();
+    const category = String(fd.get('category') || 'sweet');
+    const actionType = String(fd.get('actionType') || 'message');
+    const emoji = String(fd.get('emoji') || '💌');
+    if (!title || !text) return;
+
+    couple.sharedMissions.unshift({
+      id: `custom_${Date.now()}`,
+      title,
+      text,
+      category,
+      actionType,
+      emoji,
+      enabled: true,
+      custom: true
+    });
+
+    playPillPop(me.soundEnabled);
+    closeModal();
+    commitAndRender();
+    showToast('Added to Shared Mission Stash! 💌');
+    return;
+  }
+
+  if (e.target.id === 'form-settings') {
+    e.preventDefault();
+    const me = getMe();
+    const fd = new FormData(e.target);
+    me.name = String(fd.get('name') || 'Me').trim() || 'Me';
+    me.avatar = String(fd.get('avatar') || me.avatar);
+    me.takesPills = fd.get('takesPills') === 'on' && (me.pillsConfig?.length || 0) > 0;
+    if (me.takesPills) {
+      me.requirePillPhoto = fd.get('requirePillPhoto') === 'on';
+    }
+    me.missionVibe = String(fd.get('missionVibe') || 'all');
+    me.waterGoalGlasses = Math.max(3, Math.min(20, Number(fd.get('waterGoalGlasses')) || 8));
+    me.glassMl = Number(fd.get('glassMl')) || 250;
+    me.waterUnit = String(fd.get('waterUnit') || 'ml');
+    me.weeklySportGoal = Math.max(1, Math.min(14, Number(fd.get('weeklySportGoal')) || 4));
+    me.soundEnabled = fd.get('soundEnabled') === 'on';
+
+    closeModal();
+    commitAndRender();
+    showToast('Settings saved! ✨');
+  }
+});
+
+document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+document.getElementById('btn-open-couple').addEventListener('click', openCoupleModal);
+document.getElementById('btn-streak-info').addEventListener('click', openScoreBreakdownModal);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+startSessionSync();
+setInterval(() => {
+  checkPillReminders();
+  if (session && couple && currentTab === 'today') {
+    const me = getMe();
+    if (me) renderTodayTab(me);
+  }
+}, 60000);

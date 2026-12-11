@@ -1,0 +1,18 @@
+{
+  "name": "PillPop — Daily Pill, Missions & Health",
+  "short_name": "PillPop",
+  "description": "A playful twice-a-day pill reminder with couple missions, daily scores, water tracking, and weekly sport tracker.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFBF5",
+  "theme_color": "#FF6B8B",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
