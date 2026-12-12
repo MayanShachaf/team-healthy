@@ -60,6 +60,7 @@ const urlCoupleCode = normalizeCoupleCode(
 let onboardingState = {
   avatar: urlCoupleCode ? '🧑' : '👩',
   takesPills: Boolean(urlCoupleCode),
+  trackWellness: true,
   mode: urlCoupleCode ? 'join' : 'create',
   joinCode: urlCoupleCode
 };
@@ -299,21 +300,21 @@ function renderOnboarding() {
         </div>
 
         <div class="field">
-          <label>Your Daily Focus</label>
+          <label>Your Daily Focus (choose one or both)</label>
           <div class="role-stack">
-            <button type="button" class="role-radio-card ${onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="yes">
+            <button type="button" class="role-radio-card ${onboardingState.takesPills ? 'selected' : ''}" data-onboard-focus="pills">
               <div>
                 <div class="role-radio-title">Track Supplements</div>
-                <div class="role-radio-sub">Log daily vitamins, pills &amp; wellness habits</div>
+                <div class="role-radio-sub">Log daily vitamins, pills &amp; photo reminders</div>
               </div>
               <span class="role-radio-check" aria-hidden="true">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
             </button>
-            <button type="button" class="role-radio-card ${!onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="no">
+            <button type="button" class="role-radio-card ${onboardingState.trackWellness ? 'selected' : ''}" data-onboard-focus="wellness">
               <div>
-                <div class="role-radio-title">Wellness Only</div>
-                <div class="role-radio-sub">Focus on movement, hydration &amp; partner flow</div>
+                <div class="role-radio-title">Wellness &amp; Movement</div>
+                <div class="role-radio-sub">Focus on hydration, workouts &amp; partner flow</div>
               </div>
               <span class="role-radio-check" aria-hidden="true">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -2753,16 +2754,33 @@ document.addEventListener('click', async (e) => {
     renderOnboarding();
     const el = document.getElementById('onboard-name');
     if (el) el.value = savedName;
+    const leftEl = document.getElementById('shared-initial-left');
+    if (leftEl) leftEl.textContent = savedName.trim()[0]?.toUpperCase() || 'Y';
     return;
   }
 
-  const obPills = e.target.closest('[data-onboard-pills]');
-  if (obPills) {
+  const obFocus = e.target.closest('[data-onboard-focus]');
+  if (obFocus) {
     const savedName = document.getElementById('onboard-name')?.value || '';
-    onboardingState.takesPills = obPills.dataset.onboardPills === 'yes';
+    const kind = obFocus.dataset.onboardFocus;
+    if (kind === 'pills') {
+      if (onboardingState.takesPills && !onboardingState.trackWellness) {
+        showToast('Keep at least one focus selected');
+        return;
+      }
+      onboardingState.takesPills = !onboardingState.takesPills;
+    } else if (kind === 'wellness') {
+      if (onboardingState.trackWellness && !onboardingState.takesPills) {
+        showToast('Keep at least one focus selected');
+        return;
+      }
+      onboardingState.trackWellness = !onboardingState.trackWellness;
+    }
     renderOnboarding();
     const el = document.getElementById('onboard-name');
     if (el) el.value = savedName;
+    const leftEl = document.getElementById('shared-initial-left');
+    if (leftEl) leftEl.textContent = savedName.trim()[0]?.toUpperCase() || 'Y';
     return;
   }
 
@@ -2773,6 +2791,8 @@ document.addEventListener('click', async (e) => {
     renderOnboarding();
     const el = document.getElementById('onboard-name');
     if (el) el.value = savedName;
+    const leftEl = document.getElementById('shared-initial-left');
+    if (leftEl) leftEl.textContent = savedName.trim()[0]?.toUpperCase() || 'Y';
     return;
   }
 
