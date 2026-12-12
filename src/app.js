@@ -634,28 +634,68 @@ function renderTodayTab(me) {
     });
 
     if (dueDoses.length > 0) {
-      const firstDue = dueDoses[0];
-      const moreCount = dueDoses.length - 1;
+      // Group due doses by scheduledTime (Option 3 — batch time-slot slider)
+      const earliestTime = dueDoses[0].scheduledTime;
+      const slotGroup = dueDoses.filter((d) => d.scheduledTime === earliestTime);
+      const otherSlotsCount = dueDoses.length - slotGroup.length;
+      const slotKeys = slotGroup.map((d) => d.doseKey).join(',');
+      const hourNum = parseInt(earliestTime.split(':')[0] || '9', 10);
+      const timeLabel = hourNum < 12 ? 'Morning' : hourNum < 17 ? 'Afternoon' : 'Evening';
+
+      const cardTitle =
+        slotGroup.length === 1
+          ? esc(slotGroup[0].pillName)
+          : `${timeLabel} Ritual`;
+
+      const groupChipsHtml =
+        slotGroup.length === 1 && slotGroup[0].dosage
+          ? `<div class="reminder-group-chips">
+               <span class="reminder-dose-chip">${esc(slotGroup[0].dosage)}</span>
+             </div>`
+          : slotGroup.length > 1
+          ? `<div class="reminder-group-chips">
+               ${slotGroup
+                 .map(
+                   (d) => `<span class="reminder-dose-chip">${esc(d.pillName)}${d.dosage ? ` · ${esc(d.dosage)}` : ''}</span>`
+                 )
+                 .join('')}
+             </div>`
+          : '';
+
       reminderBannerHtml = `
         <section class="reminder-banner">
-          <div class="reminder-banner-top">
-            <div class="reminder-bell">🔔</div>
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#B45309;">
-                Pill Reminder · ${esc(firstDue.scheduledTime)}${moreCount > 0 ? ` (+${moreCount} more)` : ''}
+          <div class="reminder-top-row">
+            <div class="reminder-lead">
+              <div class="ritual-bell-circle" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                  <path d="M17 3c2 0 4 1.5 4 4-2.5 0-4-1.5-4-4Z" fill="currentColor" fill-opacity="0.18"/>
+                </svg>
               </div>
-              <div style="font-family:var(--font-display);font-size:1.02rem;font-weight:700;color:var(--ink);">
-                Time for ${firstDue.emoji} ${esc(firstDue.pillName)}${firstDue.dosage ? ` (${esc(firstDue.dosage)})` : ''}!
+              <div style="min-width:0;">
+                <div class="reminder-eyebrow">
+                  Next Ritual · ${esc(earliestTime)}${otherSlotsCount > 0 ? ` · +${otherSlotsCount} later` : ''}
+                </div>
+                <h3 class="reminder-title">${cardTitle}</h3>
               </div>
             </div>
+            <button type="button" class="reminder-snooze-link" data-action="snooze-dose-group" data-doses="${esc(slotKeys)}">
+              Snooze 15m
+            </button>
           </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn btn-pink btn-sm" style="flex:1" data-action="take-pill" data-dose="${esc(firstDue.doseKey)}">
-              ${me.requirePillPhoto ? 'Take & Snap Photo 📸' : `Take Now ${firstDue.emoji}`}
-            </button>
-            <button class="btn btn-soft btn-sm" data-action="snooze-dose" data-dose="${esc(firstDue.doseKey)}">
-              ⏰ 15m
-            </button>
+          ${groupChipsHtml}
+          <div class="slide-track" data-slide-doses="${esc(slotKeys)}" role="button" tabindex="0" aria-label="Slide to log and snap photo">
+            <div class="slide-fill"></div>
+            <div class="slide-handle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="3.5"/>
+              </svg>
+            </div>
+            <span class="slide-label">
+              ${me.requirePillPhoto ? `Slide to log${slotGroup.length > 1 ? ` all (${slotGroup.length})` : ''} &amp; snap photo →` : `Slide to log${slotGroup.length > 1 ? ` all (${slotGroup.length})` : ''} →`}
+            </span>
           </div>
         </section>
       `;
@@ -1443,41 +1483,65 @@ function closeModal() {
   modalSheet.innerHTML = '';
 }
 
-function openTakePillModal(doseKey) {
+function openTakePillModal(doseKeyOrList) {
   const me = getMe();
-  const doseInfo = getScheduledDoses(me).find((d) => d.doseKey === doseKey);
-  if (!doseInfo) return;
+  const keys = Array.isArray(doseKeyOrList)
+    ? doseKeyOrList
+    : String(doseKeyOrList || '').split(',').filter(Boolean);
+  const allScheduled = getScheduledDoses(me);
+  const doseInfos = keys
+    .map((k) => allScheduled.find((d) => d.doseKey === k))
+    .filter(Boolean);
+  if (!doseInfos.length) return;
 
-  if (!pillTakeDraft || pillTakeDraft.doseKey !== doseKey) {
-    pillTakeDraft = { doseKey, doseInfo, photoDataUrl: null };
+  const isGroup = doseInfos.length > 1;
+  const draftKey = keys.join(',');
+  if (!pillTakeDraft || pillTakeDraft.draftKey !== draftKey) {
+    pillTakeDraft = {
+      draftKey,
+      doseKey: doseInfos[0].doseKey,
+      doseKeys: doseInfos.map((d) => d.doseKey),
+      doseInfo: doseInfos[0],
+      doseInfos,
+      photoDataUrl: null
+    };
   }
+
+  const namesSummary = isGroup
+    ? doseInfos.map((d) => d.pillName).join(', ')
+    : `${doseInfos[0].pillName}${doseInfos[0].dosage ? ` (${doseInfos[0].dosage})` : ''}`;
 
   openModal(`
     <div class="modal-header">
-      <h3 class="modal-title">${doseInfo.emoji} Take ${esc(doseInfo.pillName)}</h3>
+      <h3 class="modal-title" style="font-family:'Fraunces',Georgia,serif;">
+        ${isGroup ? `Check in (${doseInfos.length} items)` : `Check in · ${esc(doseInfos[0].pillName)}`}
+      </h3>
       <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
     </div>
     <div class="form-stack">
-      <div style="text-align:center;background:#FFF9FB;border:1.5px solid #FFD6E2;border-radius:16px;padding:10px 12px;">
-        <div style="font-family:var(--font-display);font-weight:700;font-size:0.98rem;">
-          Snap a quick photo of your ${esc(doseInfo.pillName)}${doseInfo.dosage ? ` (${esc(doseInfo.dosage)})` : ''}! 📸
+      <div style="text-align:center;background:var(--surface);border-radius:16px;padding:12px;">
+        <div style="font-family:var(--font-display);font-weight:700;font-size:0.95rem;color:var(--ink);">
+          ${esc(namesSummary)}
         </div>
-        <div style="font-size:0.78rem;color:var(--ink-soft);font-weight:700;margin-top:2px;">
-          Your partner sees the proof live & you immediately unlock your fun mission 💌
+        <div style="font-size:0.78rem;color:var(--ink-soft);font-weight:500;margin-top:3px;">
+          Snap one quick photo — your partner sees it live &amp; you unlock your mission.
         </div>
       </div>
 
       <div class="proof-composer-box" style="margin-bottom:4px;">
         ${
           pillTakeDraft.photoDataUrl
-            ? `<img src="${pillTakeDraft.photoDataUrl}" alt="Pill proof preview" class="photo-preview-img" />
+            ? `<img src="${pillTakeDraft.photoDataUrl}" alt="Proof preview" class="photo-preview-img" />
                <label class="btn btn-soft btn-sm btn-full" style="cursor:pointer;">
-                 📸 Retake Pill Photo
+                 Retake Photo
                  <input type="file" accept="image/*" capture="environment" id="pill-proof-photo-input" style="display:none;" />
                </label>`
             : `<label class="photo-drop-btn">
-                 <span style="font-size:2rem;">📸</span>
-                 <span>Take Photo of Your Pill</span>
+                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--pink);">
+                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                   <circle cx="12" cy="13" r="4"/>
+                 </svg>
+                 <span>Snap Photo of ${isGroup ? 'All Items' : esc(doseInfos[0].pillName)}</span>
                  <span style="font-size:0.72rem;color:var(--ink-muted);">Opens camera or photo library</span>
                  <input type="file" accept="image/*" capture="environment" id="pill-proof-photo-input" style="display:none;" />
                </label>`
@@ -1489,7 +1553,7 @@ function openTakePillModal(doseKey) {
         class="btn btn-pink btn-full"
         data-action="confirm-take-pill-with-photo"
       >
-        ${pillTakeDraft.photoDataUrl ? 'Confirm Taken & Unlock Mission! 🎉' : 'Snap Photo First 📸'}
+        ${pillTakeDraft.photoDataUrl ? 'Confirm Taken & Unlock Mission' : 'Snap Photo First'}
       </button>
 
       <button
@@ -1498,7 +1562,7 @@ function openTakePillModal(doseKey) {
         style="color:var(--ink-muted);text-align:center;"
         data-action="confirm-take-pill-skip-photo"
       >
-        Can’t take a photo right now? Mark taken anyway
+        Skip photo &amp; mark taken
       </button>
     </div>
   `);
@@ -2218,25 +2282,46 @@ function handleTakePill(doseKey) {
   finalizeTakePill(doseKey, null);
 }
 
-function finalizeTakePill(doseKey, pillPhotoDataUrl = null) {
+function handleTakePillGroup(doseKeys) {
+  const me = getMe();
+  const keys = Array.isArray(doseKeys)
+    ? doseKeys
+    : String(doseKeys || '').split(',').filter(Boolean);
+  if (!keys.length) return;
+  if (me.requirePillPhoto) {
+    pillTakeDraft = null;
+    openTakePillModal(keys);
+    return;
+  }
+  finalizeTakePillGroup(keys, null);
+}
+
+function finalizeTakePillGroup(doseKeys, pillPhotoDataUrl = null) {
   const me = getMe();
   const day = ensureMemberDay(me);
-  if (day.doses[doseKey]?.taken) return;
+  const allScheduled = getScheduledDoses(me);
+  const timeNow = formatTimeNow();
+  const takenInfos = [];
 
-  const doseInfo = getScheduledDoses(me).find((d) => d.doseKey === doseKey);
-  day.doses[doseKey] = {
-    taken: true,
-    time: formatTimeNow(),
-    missionDone: false,
-    pillName: doseInfo?.pillName || 'Pill',
-    pillType: doseInfo?.pillType || 'prescription',
-    pillPhotoDataUrl: pillPhotoDataUrl || null
-  };
-  delete snoozedDoses[doseKey];
+  for (const dk of doseKeys) {
+    if (day.doses[dk]?.taken) continue;
+    const doseInfo = allScheduled.find((d) => d.doseKey === dk);
+    day.doses[dk] = {
+      taken: true,
+      time: timeNow,
+      missionDone: false,
+      pillName: doseInfo?.pillName || 'Supplement',
+      pillType: doseInfo?.pillType || 'prescription',
+      pillPhotoDataUrl: pillPhotoDataUrl || null
+    };
+    delete snoozedDoses[dk];
+    if (doseInfo) takenInfos.push(doseInfo);
+  }
   pillTakeDraft = null;
+  if (!takenInfos.length) return;
 
-  // Also post pill photo proof straight into the Couple Chat if a photo was snapped!
   if (pillPhotoDataUrl) {
+    const labelList = takenInfos.map((d) => d.pillName).join(', ');
     couple.missionFeed = [
       {
         id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2244,27 +2329,32 @@ function finalizeTakePill(doseKey, pillPhotoDataUrl = null) {
         fromId: me.id,
         fromName: me.name,
         fromAvatar: me.avatar || '🧑',
-        missionTitle: `Took ${doseInfo?.pillName || 'Pill'}`,
-        missionEmoji: doseInfo?.emoji || '💊',
-        slotLabel: 'Pill Proof',
+        missionTitle: takenInfos.length > 1 ? `Took ${takenInfos.length} items` : `Took ${takenInfos[0].pillName}`,
+        missionEmoji: takenInfos[0].emoji || '🌿',
+        slotLabel: 'Ritual Proof',
         proofType: 'photo',
         photoDataUrl: pillPhotoDataUrl,
-        text: doseInfo?.dosage ? `${doseInfo.pillName} (${doseInfo.dosage}) ✅` : `${doseInfo?.pillName || 'Dose'} taken ✅`,
+        text: `${labelList} taken ✓`,
         reactions: {},
         dateKey: getDateKey(),
-        time: formatTimeNow(),
+        time: timeNow,
         timestamp: Date.now()
       },
       ...(couple.missionFeed || [])
-    ].slice(0, 30);
+    ].slice(0, 35);
   }
 
-  const mission = assignMissionToDose(couple, me, doseKey);
+  const primaryKey = takenInfos[0].doseKey;
+  const mission = assignMissionToDose(couple, me, primaryKey);
 
   playPillPop(me.soundEnabled);
   launchConfetti(0.5);
   commitAndRender();
-  openMissionModal({ mode: 'pill', doseKey, mission });
+  openMissionModal({ mode: 'pill', doseKey: primaryKey, mission });
+}
+
+function finalizeTakePill(doseKey, pillPhotoDataUrl = null) {
+  finalizeTakePillGroup([doseKey], pillPhotoDataUrl);
 }
 
 function handleSubmitMissionProof() {
@@ -2952,15 +3042,23 @@ document.addEventListener('click', async (e) => {
       if (!pillTakeDraft) break;
       if (!pillTakeDraft.photoDataUrl) {
         document.getElementById('pill-proof-photo-input')?.click();
-        showToast('Snap or pick a photo of your pill 📸');
+        showToast('Snap or pick a photo first');
         break;
       }
-      finalizeTakePill(pillTakeDraft.doseKey, pillTakeDraft.photoDataUrl);
+      finalizeTakePillGroup(pillTakeDraft.doseKeys || [pillTakeDraft.doseKey], pillTakeDraft.photoDataUrl);
       break;
     case 'confirm-take-pill-skip-photo':
       if (!pillTakeDraft) break;
-      finalizeTakePill(pillTakeDraft.doseKey, null);
+      finalizeTakePillGroup(pillTakeDraft.doseKeys || [pillTakeDraft.doseKey], null);
       break;
+    case 'snooze-dose-group': {
+      const keys = String(actionEl.dataset.doses || '').split(',').filter(Boolean);
+      const until = Date.now() + 15 * 60 * 1000;
+      keys.forEach((k) => { snoozedDoses[k] = until; });
+      renderApp();
+      showToast('Snoozed for 15 minutes');
+      break;
+    }
     case 'snooze-dose': {
       const dk = actionEl.dataset.dose;
       snoozedDoses[dk] = Date.now() + 15 * 60 * 1000;
@@ -3134,7 +3232,9 @@ document.addEventListener('click', async (e) => {
       saveFirebaseConfig(null);
       syncStatus = 'local';
       closeModal();
-      await startSessionSync();
+      await 
+
+startSessionSync();
       showToast('Switched to Local Preview Mode');
       break;
     case 'copy-code':
@@ -3339,7 +3439,9 @@ document.addEventListener('submit', async (e) => {
       session = { userId: member.id, coupleCode: code };
       saveSession(session);
       await persistCouple();
-      await startSessionSync();
+      await 
+
+startSessionSync();
       launchConfetti(0.5);
       showToast(`Joined couple ${code}! 💕`);
     } else {
@@ -3348,7 +3450,9 @@ document.addEventListener('submit', async (e) => {
       session = { userId: member.id, coupleCode: code };
       saveSession(session);
       await persistCouple();
-      await startSessionSync();
+      await 
+
+startSessionSync();
       launchConfetti(0.5);
       showToast(`Couple Code ${code} created! 🎉`);
     }
@@ -3400,7 +3504,9 @@ document.addEventListener('submit', async (e) => {
       closeModal();
       if (couple && session) {
         await persistCouple();
-        await startSessionSync();
+        await 
+
+startSessionSync();
       } else {
         renderApp();
       }
@@ -3520,6 +3626,70 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
+
+/* ---------- SLIDE-TO-CHECK-IN INTERACTION ---------- */
+let activeSlider = null;
+
+document.addEventListener('pointerdown', (e) => {
+  const track = e.target.closest('.slide-track');
+  if (!track) return;
+  const rect = track.getBoundingClientRect();
+  const handle = track.querySelector('.slide-handle');
+  const fill = track.querySelector('.slide-fill');
+  const label = track.querySelector('.slide-label');
+  const maxX = Math.max(10, rect.width - 48);
+
+  track.classList.remove('snapping');
+  track.setPointerCapture?.(e.pointerId);
+  activeSlider = {
+    track,
+    handle,
+    fill,
+    label,
+    startX: e.clientX,
+    maxX,
+    currentX: 0,
+    moved: false,
+    doseKeys: track.dataset.slideDoses || ''
+  };
+});
+
+document.addEventListener('pointermove', (e) => {
+  if (!activeSlider) return;
+  const dx = e.clientX - activeSlider.startX;
+  const x = Math.max(0, Math.min(activeSlider.maxX, dx));
+  if (Math.abs(dx) > 4) activeSlider.moved = true;
+  activeSlider.currentX = x;
+  if (activeSlider.handle) activeSlider.handle.style.transform = `translateX(${x}px)`;
+  if (activeSlider.fill) activeSlider.fill.style.width = `${x + 48}px`;
+  if (activeSlider.label) activeSlider.label.style.opacity = String(Math.max(0.15, 1 - x / (activeSlider.maxX * 0.7)));
+});
+
+function finishSlide() {
+  if (!activeSlider) return;
+  const { track, handle, fill, label, currentX, maxX, moved, doseKeys } = activeSlider;
+  activeSlider = null;
+
+  if (currentX >= maxX * 0.72) {
+    track.classList.add('snapping');
+    if (handle) handle.style.transform = `translateX(${maxX}px)`;
+    if (fill) fill.style.width = `${maxX + 48}px`;
+    if (label) label.style.opacity = '0';
+    setTimeout(() => handleTakePillGroup(doseKeys), 120);
+  } else {
+    track.classList.add('snapping');
+    if (handle) handle.style.transform = 'translateX(0px)';
+    if (fill) fill.style.width = '48px';
+    if (label) label.style.opacity = '1';
+    if (!moved) {
+      // Gentle hint on short tap
+      showToast('Slide right to log & snap photo →');
+    }
+  }
+}
+
+document.addEventListener('pointerup', finishSlide);
+document.addEventListener('pointercancel', finishSlide);
 
 startSessionSync();
 setInterval(() => {

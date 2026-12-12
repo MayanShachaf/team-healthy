@@ -1994,7 +1994,7 @@ button, input, select, textarea {
 }
 
 .cheer-banner,
-.reminder-banner {
+.cheer-banner {
   background: linear-gradient(135deg, rgba(255, 251, 235, 0.88), rgba(255, 255, 255, 0.8));
   backdrop-filter: blur(16px);
   border: 1px solid rgba(233, 168, 37, 0.34);
@@ -2002,9 +2002,6 @@ button, input, select, textarea {
   border-radius: 20px;
   padding: 12px 14px;
   box-shadow: var(--shadow-card);
-}
-
-.cheer-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2013,29 +2010,171 @@ button, input, select, textarea {
   font-weight: 600;
 }
 
+/* Option A + D: Calm Minimal Glass Ritual Card with Slide-to-Check-In */
 .reminder-banner {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(170%) blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 24px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 13px;
+  box-shadow: 0 12px 30px rgba(27, 67, 50, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
-.reminder-banner-top {
+.reminder-top-row {
   display: flex;
   align-items: center;
-  gap: 11px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.reminder-bell {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--amber-soft);
-  color: var(--amber-dark);
+.reminder-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ritual-bell-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(64, 145, 108, 0.12);
+  color: var(--pink);
   display: grid;
   place-items: center;
-  font-size: 1.2rem;
   flex-shrink: 0;
-  animation: gentleFloat 2.8s ease-in-out infinite;
+}
+
+.ritual-bell-circle svg {
+  width: 22px;
+  height: 22px;
+}
+
+.reminder-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+}
+
+.reminder-title {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.18rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.reminder-snooze-link {
+  background: none;
+  border: none;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.reminder-snooze-link:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.reminder-group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reminder-dose-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(64, 145, 108, 0.09);
+  border: 1px solid rgba(64, 145, 108, 0.16);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pink-dark);
+}
+
+/* Interactive Slide-to-Check-In Flow Track */
+.slide-track {
+  position: relative;
+  height: 50px;
+  border-radius: 999px;
+  background: rgba(64, 145, 108, 0.1);
+  border: 1px solid rgba(64, 145, 108, 0.18);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.slide-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 48px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(45, 106, 79, 0.2), rgba(64, 145, 108, 0.34));
+  pointer-events: none;
+}
+
+.slide-label {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  text-align: center;
+  padding-left: 36px;
+  padding-right: 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--pink-dark);
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.slide-handle {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--pink) 0%, var(--pink-mid) 100%);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  box-shadow: 0 4px 12px var(--accent-glow);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.slide-handle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.slide-track.snapping .slide-handle,
+.slide-track.snapping .slide-fill {
+  transition: transform 0.28s var(--spring), width 0.28s var(--spring);
 }
 
 .pill-proof-thumb {
