@@ -3592,6 +3592,90 @@ button, input, select, textarea {
   animation: miniBreathe 4.6s ease-in-out infinite;
 }
 
+/* Option 3: Minimal Line-Icon Cheer List */
+.cheer-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cheer-row-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 4px;
+  border: none;
+  border-bottom: 1px solid rgba(45, 106, 79, 0.09);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.14s ease, transform 0.14s var(--spring);
+}
+
+.cheer-row-btn:last-child {
+  border-bottom: none;
+}
+
+.cheer-row-btn:active {
+  transform: scale(0.98);
+  opacity: 0.72;
+}
+
+.cheer-row-lead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.cheer-icon-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cheer-icon-circle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cheer-row-text {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cheer-custom-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 14px;
+  border-radius: 999px;
+  background: rgba(45, 106, 79, 0.06);
+  border: 1px solid rgba(45, 106, 79, 0.14);
+  margin-top: 6px;
+}
+
+.cheer-custom-bar input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink);
+  outline: none;
+  padding: 6px 0;
+}
+
+.cheer-custom-bar input::placeholder {
+  color: var(--ink-muted);
+}
+
 .hidden {
   display: none !important;
 }

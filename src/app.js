@@ -2997,63 +2997,78 @@ function openCheerModal() {
   const partner = getPartner(couple, me.id);
   const partnerName = partner ? partner.name : 'your partner';
   const presets = [
-    { emoji: '💕', text: 'So proud of you today!' },
-    { emoji: '💧', text: 'Hydration check — drink some water!' },
-    { emoji: '💊', text: 'Friendly pill reminder, cutie!' },
-    { emoji: '🏋️', text: 'Go crush your workout today!' },
-    { emoji: '😘', text: 'Sending you a giant hug & kiss!' },
-    { emoji: '🌟', text: 'You’re doing amazing, keep going!' }
+    {
+      emoji: '🌿',
+      bg: 'rgba(64, 145, 108, 0.13)',
+      color: '#2D6A4F',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>',
+      text: 'So proud of your consistency today'
+    },
+    {
+      emoji: '💧',
+      bg: 'rgba(29, 138, 153, 0.13)',
+      color: '#1D8A99',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
+      text: 'Gentle hydration check-in'
+    },
+    {
+      emoji: '☀️',
+      bg: 'rgba(233, 168, 37, 0.15)',
+      color: '#B0790B',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/></svg>',
+      text: 'Sending calm & good energy'
+    },
+    {
+      emoji: '🧘',
+      bg: 'rgba(64, 145, 108, 0.13)',
+      color: '#2D6A4F',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M5 10l4 1 3 3 3-3 4-1"/><path d="M12 14v3l-4 4"/><path d="M12 17l4 4"/></svg>',
+      text: 'Enjoy your movement today'
+    },
+    {
+      emoji: '🔔',
+      bg: 'rgba(82, 121, 111, 0.14)',
+      color: '#486B62',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+      text: 'Friendly daily ritual reminder'
+    }
   ];
 
-  const presetBtnsHtml = presets
+  const presetRowsHtml = presets
     .map(
       (p) => `
       <button
         type="button"
-        class="workout-row"
-        style="border:1.5px solid var(--border);cursor:pointer;text-align:left;width:100%;background:#FFF9FB;"
+        class="cheer-row-btn"
         data-action="send-preset-cheer"
         data-emoji="${p.emoji}"
         data-text="${esc(p.text)}"
       >
-        <div class="partner-avatar" style="width:36px;height:36px;font-size:1.2rem;">${p.emoji}</div>
-        <div class="workout-row-info">
-          <div class="workout-row-title">${esc(p.text)}</div>
-          <div class="workout-row-sub">Tap to send to ${esc(partnerName)}</div>
+        <div class="cheer-row-lead">
+          <span class="cheer-icon-circle" style="background:${p.bg};color:${p.color};">${p.icon}</span>
+          <span class="cheer-row-text">${esc(p.text)}</span>
         </div>
-        <span style="font-size:0.9rem;">➤</span>
+        <span style="color:var(--ink-muted);font-size:1rem;">›</span>
       </button>
     `
     )
     .join('');
 
   openModal(`
-    <div class="modal-header">
-      <h3 class="modal-title">💕 Send a Cheer to ${esc(partnerName)}</h3>
-      <button class="icon-btn" data-action="close-modal">✕</button>
+    <div class="modal-header" style="margin-bottom:8px;">
+      <h3 class="modal-title" style="font-family:'Fraunces',Georgia,serif;font-size:1.2rem;">Cheer for ${esc(partnerName)}</h3>
+      <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
     </div>
-    <div class="form-stack">
-      ${presetBtnsHtml}
-      <form class="form-stack" id="form-custom-cheer" style="margin-top:4px;padding-top:10px;border-top:1px solid var(--border);">
-        <div class="field">
-          <label>Or write your own custom cheer ✨</label>
-          <div style="display:flex;gap:8px;">
-            <select name="emoji" style="width:72px;flex-shrink:0;text-align:center;">
-              <option value="💕">💕</option>
-              <option value="😘">😘</option>
-              <option value="💧">💧</option>
-              <option value="💊">💊</option>
-              <option value="🔥">🔥</option>
-              <option value="🌟">🌟</option>
-              <option value="🎉">🎉</option>
-              <option value="🤗">🤗</option>
-            </select>
-            <input type="text" name="text" placeholder="Type a sweet nudge or cheer..." maxlength="120" required />
-          </div>
-        </div>
-        <button type="submit" class="btn btn-pink btn-full">Send Custom Cheer 💕</button>
-      </form>
-    </div>
+    <div class="cheer-list">${presetRowsHtml}</div>
+    <form class="cheer-custom-bar" id="form-custom-cheer">
+      <input type="text" name="text" placeholder="Write a personal note..." maxlength="120" required />
+      <button type="submit" class="chat-send-btn" aria-label="Send cheer">
+        <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="19" x2="12" y2="5"/>
+          <polyline points="5 12 12 5 19 12"/>
+        </svg>
+      </button>
+    </form>
   `);
 }
 
@@ -3665,7 +3680,7 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'form-custom-cheer') {
     e.preventDefault();
     const fd = new FormData(e.target);
-    sendCheerMessage(String(fd.get('emoji') || '💕'), String(fd.get('text') || ''));
+    sendCheerMessage('🌿', String(fd.get('text') || ''));
     return;
   }
 
