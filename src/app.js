@@ -277,12 +277,14 @@ function renderOnboarding() {
 
       <!-- Deep Forest Green Motto Card -->
       <div class="motto-hero">
-        <h2>team-healthy — Grow healthier, together.</h2>
-        <p>Shared rituals, supplements &amp; daily habits for two.</p>
-        <svg class="motto-leaf-art" viewBox="0 0 140 140" fill="none" stroke="#E8F5EC" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <path d="M24 132 C34 86, 68 44, 128 24"/>
-          <path d="M44 92 C44 46, 82 22, 128 24 C126 70, 96 106, 44 92 Z"/>
-          <path d="M62 78 C78 64, 98 48, 122 32"/>
+        <span class="motto-eyebrow">Wellness · Together</span>
+        <h2>Grow healthier,<br/>together.</h2>
+        <p>Shared rituals, supplements &amp; movement in one calm space.</p>
+        <svg class="motto-leaf-art" viewBox="0 0 160 160" fill="none" stroke="#D8F3DC" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M40 152 C52 94, 88 46, 152 18"/>
+          <path d="M62 106 C60 54, 98 24, 152 18 C148 72, 118 112, 62 106 Z"/>
+          <path d="M84 86 C102 68, 124 48, 146 28"/>
+          <circle cx="118" cy="118" r="26" stroke-opacity="0.35"/>
         </svg>
       </div>
 

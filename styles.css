@@ -1631,11 +1631,26 @@ button, input, select, textarea {
 .motto-hero {
   position: relative;
   overflow: hidden;
-  padding: 24px 22px;
+  padding: 26px 24px 24px;
   border-radius: 26px;
-  background: linear-gradient(135deg, #193429 0%, #1E3A2F 58%, #25483A 100%);
+  background:
+    radial-gradient(circle at 92% 14%, rgba(116, 198, 157, 0.34) 0%, transparent 52%),
+    radial-gradient(circle at 14% 96%, rgba(244, 211, 94, 0.14) 0%, transparent 48%),
+    linear-gradient(135deg, #163026 0%, #1E4234 55%, #2D6A4F 100%);
   color: #FFFFFF;
-  box-shadow: 0 16px 34px rgba(25, 52, 41, 0.22);
+  box-shadow: 0 18px 36px rgba(22, 48, 38, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.motto-eyebrow {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #B7E4C7;
+  margin-bottom: 8px;
 }
 
 .motto-hero h2 {
@@ -1643,34 +1658,35 @@ button, input, select, textarea {
   z-index: 1;
   margin: 0 0 8px;
   font-family: var(--font-display);
-  font-size: 1.46rem;
-  font-weight: 700;
-  line-height: 1.22;
-  letter-spacing: -0.025em;
-  max-width: 82%;
+  font-size: 1.62rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  max-width: 78%;
   color: #FFFFFF;
+  text-wrap: balance;
 }
 
 .motto-hero p {
   position: relative;
   z-index: 1;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.87rem;
   font-weight: 500;
-  line-height: 1.45;
-  color: rgba(232, 245, 236, 0.82);
-  max-width: 78%;
+  line-height: 1.48;
+  color: rgba(232, 245, 236, 0.84);
+  max-width: 74%;
 }
 
 .motto-leaf-art {
   position: absolute;
-  right: -10px;
-  bottom: -14px;
-  width: 142px;
-  height: 142px;
-  opacity: 0.36;
+  right: -18px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 156px;
+  height: 156px;
+  opacity: 0.42;
   pointer-events: none;
-  animation: gentleFloat 5s ease-in-out infinite;
 }
 
 /* Shared Space Overlapping Initial Circles */
