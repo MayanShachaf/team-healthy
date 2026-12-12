@@ -77,6 +77,7 @@ let pillTakeDraft = null; // { doseKey, doseInfo, photoDataUrl }
 let snoozedDoses = {}; // { [doseKey]: timestampUntil }
 let activeRecorder = null;
 let activeGame = null;
+let expandedReactFeedId = null;
 
 const topBarEl = document.getElementById('top-bar');
 const tabBarEl = document.getElementById('tab-bar');
@@ -216,8 +217,13 @@ function renderApp() {
   renderCurrentTab(me);
 }
 
+function getInitial(name) {
+  const clean = String(name || '').trim();
+  return clean ? clean[0].toUpperCase() : 'T';
+}
+
 function renderHeader(me) {
-  avatarEl.textContent = me.avatar || (me.name ? me.name[0].toUpperCase() : 'P');
+  avatarEl.textContent = getInitial(me.name);
   greetingEl.textContent = `${getTimeGreeting()}, ${me.name}`;
 
   const xp = getMemberTotalXp(me);
@@ -470,17 +476,15 @@ function renderPartnerSection(me, partner) {
         const rec = pDay.doses?.[dose.doseKey];
         const taken = Boolean(rec?.taken);
         return `
-          <div class="status-chip ${taken ? 'done' : ''}">
-            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-              ${
-                rec?.pillPhotoDataUrl
-                  ? `<img src="${rec.pillPhotoDataUrl}" alt="Pill proof" class="pill-proof-thumb" data-action="zoom-photo" data-src="${rec.pillPhotoDataUrl}" title="Tap to view pill photo proof" />`
-                  : ''
-              }
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dose.emoji} ${esc(dose.pillName)}</span>
-            </div>
-            <span style="flex-shrink:0;margin-left:6px;">${taken ? `✅ ${esc(rec.time || '')}` : `⏳ ${esc(dose.scheduledTime)}`}</span>
-          </div>
+          <span class="partner-ritual-pill ${taken ? 'done' : ''}">
+            ${
+              rec?.pillPhotoDataUrl
+                ? `<img src="${rec.pillPhotoDataUrl}" alt="Ritual proof" class="pill-proof-thumb" style="width:20px;height:20px;border-radius:50%;" data-action="zoom-photo" data-src="${rec.pillPhotoDataUrl}" title="View photo proof" />`
+                : `<span class="partner-ritual-dot"></span>`
+            }
+            <span>${esc(dose.pillName)}</span>
+            <span style="opacity:0.75;">· ${taken ? esc(rec.time || 'Done') : esc(dose.scheduledTime)}</span>
+          </span>
         `;
       })
       .join('');
@@ -490,7 +494,7 @@ function renderPartnerSection(me, partner) {
         const rec = pDay.doses?.[dose.doseKey];
         if (!rec?.taken || !rec.mission) return null;
         return {
-          label: `${dose.emoji} ${dose.pillName}`,
+          label: dose.pillName,
           time: rec.time,
           done: rec.missionDone,
           mission: rec.mission,
@@ -501,64 +505,57 @@ function renderPartnerSection(me, partner) {
 
     const missionsHtml = todayMissions.length
       ? todayMissions
-          .map(({ label, time, done, mission, proof }) => {
+          .map(({ label, done, mission, proof }) => {
             const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.mindful;
             return `
-              <div class="partner-mission-box">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
-                  <span class="mission-tag" style="margin:0;background:${cat.bg};color:${cat.color};">
-                    ${label} (${esc(time || '')})
-                  </span>
-                  <span style="font-size:0.76rem;font-weight:800;color:${done ? 'var(--mint-dark)' : 'var(--pink-dark)'};">
-                    ${done ? 'Sent Proof ✅' : 'Active Mission 🎯'}
+              <div class="partner-moment-journal">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span class="journal-eyebrow">${esc(label)} · ${esc(cat.label)} Moment</span>
+                  <span style="font-size:0.72rem;font-weight:700;color:${done ? 'var(--mint-dark)' : 'var(--ink-muted)'};">
+                    ${done ? 'Shared ✓' : 'Active'}
                   </span>
                 </div>
-                <div style="display:flex;align-items:flex-start;gap:10px;">
-                  <div style="font-size:1.55rem;line-height:1;">${esc(mission.emoji || '💌')}</div>
-                  <div>
-                    <div class="mission-item-title">${esc(mission.title)}</div>
-                    <div class="mission-item-text">${esc(mission.text)}</div>
-                  </div>
-                </div>
-                ${proof ? `<div style="margin-top:9px;display:flex;flex-direction:column;gap:7px;">${renderProofContent(proof, true)}</div>` : ''}
+                <div class="active-moment-title" style="font-size:1.02rem;">${esc(mission.title)}</div>
+                <div class="active-moment-text">${esc(mission.text)}</div>
+                ${proof ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:7px;">${renderProofContent(proof, true)}</div>` : ''}
               </div>
             `;
           })
           .join('')
-      : `<div class="partner-mission-box" style="text-align:center;color:var(--ink-soft);font-size:0.83rem;font-weight:700;">
-           No mission unlocked yet today — as soon as ${esc(partner.name)} takes a pill, you’ll see their mission & proof right here! 💊💌
+      : `<div style="margin-top:10px;font-size:0.8rem;color:var(--ink-muted);font-weight:500;">
+           When ${esc(partner.name)} checks in on a ritual, their Moment appears here.
          </div>`;
 
     return `
       <section class="card partner-card">
         <div class="partner-header-row">
           <div class="partner-who">
-            <div class="partner-avatar">${esc(partner.avatar || '🧑')}</div>
+            <div class="monogram-circle">${esc(getInitial(partner.name))}</div>
             <div>
-              <h2 class="card-title">${esc(partner.name)}’s Pills & Missions</h2>
-              <div class="card-subtitle">${pScore} pts today · 💧 ${pDay.waterGlasses}/${partner.waterGoalGlasses} · 🏅 ${pSport.totalSessions} this wk</div>
+              <h2 class="card-title" style="font-family:'Fraunces',Georgia,serif;font-size:1.12rem;">${esc(partner.name)}’s Flow</h2>
+              <div class="card-subtitle">${pScore} flow · ${pDay.waterGlasses}/${partner.waterGoalGlasses} water · ${pSport.totalSessions}/${partner.weeklySportGoal || 4} move</div>
             </div>
           </div>
-          <button class="btn btn-pink btn-sm" data-action="send-cheer" title="Send a cute cheer">💕 Cheer</button>
+          <button class="btn btn-pink btn-sm" data-action="send-cheer">Cheer</button>
         </div>
 
-        <div class="partner-pill-badges">${badgesHtml}</div>
+        <div class="partner-ritual-pills">${badgesHtml}</div>
         ${renderPartnerSportBlock(partner, pSport)}
         ${missionsHtml}
       </section>
     `;
   }
 
-  // Partner doesn't track pills
+  // Partner doesn't track supplements
   return `
     <section class="card partner-card">
       <div class="partner-header-row" style="margin-bottom:4px;">
         <div class="partner-who">
-          <div class="partner-avatar">${esc(partner.avatar || '👩')}</div>
+          <div class="monogram-circle">${esc(getInitial(partner.name))}</div>
           <div>
-            <h2 class="card-title">${esc(partner.name)} Today</h2>
+            <h2 class="card-title" style="font-family:'Fraunces',Georgia,serif;font-size:1.12rem;">${esc(partner.name)}’s Flow</h2>
             <div class="card-subtitle">
-              ${pScore} pts · 💧 ${pDay.waterGlasses}/${partner.waterGoalGlasses} glasses · ${pSport.totalSessions} workouts this wk
+              ${pScore} flow · ${pDay.waterGlasses}/${partner.waterGoalGlasses} water · ${pSport.totalSessions} workouts this wk
             </div>
           </div>
         </div>
@@ -713,24 +710,23 @@ function renderTodayTab(me) {
     activeMissionsHtml = activeMissions
       .map(({ doseKey, label, mission }) => {
         const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.mindful;
+        const cleanLabel = String(label || '').replace(/^[^\w]+/, '').trim();
         return `
-          <section class="mission-banner">
-            <div class="mission-banner-top">
-              <div class="mission-banner-emoji">${esc(mission.emoji || '💌')}</div>
-              <div style="flex:1;min-width:0;">
-                <span class="mission-tag" style="background:${cat.bg};color:${cat.color};">
-                  ${label} Mission
-                </span>
-                <h3 class="mission-banner-title">${esc(mission.title)}</h3>
-                <p class="mission-banner-text">${esc(mission.text)}</p>
-              </div>
-            </div>
-            <div class="mission-banner-actions">
-              <button class="btn btn-pink btn-sm" style="flex:1" data-action="view-or-undo-pill" data-dose="${esc(doseKey)}">
-                Do Mission Inside App 💌
+          <section class="active-moment-card">
+            <div class="active-moment-top">
+              <span class="journal-eyebrow">${esc(cleanLabel)} · ${esc(cat.label)} Moment</span>
+              <button type="button" class="reminder-snooze-link" data-action="reroll-pill-mission" data-dose="${esc(doseKey)}">
+                Swap
               </button>
-              <button class="btn btn-soft btn-sm" data-action="reroll-pill-mission" data-dose="${esc(doseKey)}">
-                🎲 Swap
+            </div>
+            <div class="active-moment-body">
+              <h3 class="active-moment-title">${esc(mission.title)}</h3>
+              <p class="active-moment-text">${esc(mission.text)}</p>
+            </div>
+            <div class="active-moment-footer">
+              <span style="font-size:0.74rem;font-weight:600;color:var(--ink-muted);">Note · Photo · Voice · Play</span>
+              <button class="btn btn-pink btn-sm" data-action="view-or-undo-pill" data-dose="${esc(doseKey)}">
+                Open Moment ›
               </button>
             </div>
           </section>
@@ -1156,20 +1152,52 @@ function renderMissionsTab(me) {
   const chatRowsHtml = feedList.length
     ? feedList
         .map((item) => {
+          // Subtle centered frosted event pill for water & workout activity updates (Option A)
+          if (item.kind === 'water-log' || item.kind === 'sport-log') {
+            const isWater = item.kind === 'water-log';
+            const summary = isWater
+              ? item.text.replace(/^Logged water — /i, '').replace(/ today$/i, '')
+              : `${item.missionTitle}${item.text ? ` · ${item.text.replace(/ 💪/g, '')}` : ''}`;
+            return `
+              <div class="chat-event-row">
+                <div class="chat-event-pill">
+                  <span class="chat-event-dot ${isWater ? 'water' : ''}"></span>
+                  <span><strong>${esc(item.fromName)}</strong> ${isWater ? 'logged water · ' : ''}${esc(summary)}</span>
+                  <span style="opacity:0.65;">${esc(item.time || '')}</span>
+                </div>
+              </div>
+            `;
+          }
+
           const isMine = item.fromId === me.id;
           const reacts = item.reactions || {};
-          const reactEmojis = ['❤️', '😂', '🔥', '😍'];
-          const reactHtml = reactEmojis
-            .map((em) => {
-              const users = Array.isArray(reacts[em]) ? reacts[em] : [];
+          const reactEmojis = ['💚', '🌿', '☀️', '👏'];
+          const isExpanded = expandedReactFeedId === item.id;
+          const activeReacts = Object.entries(reacts)
+            .filter(([, users]) => Array.isArray(users) && users.length > 0)
+            .map(([em, users]) => {
               const active = users.includes(me.id);
               return `
                 <button class="react-btn ${active ? 'active' : ''}" data-action="react-feed" data-feed-id="${esc(item.id)}" data-emoji="${em}">
-                  ${em}${users.length ? ` ${users.length}` : ''}
+                  ${em} ${users.length}
                 </button>
               `;
             })
             .join('');
+
+          const pickerHtml = isExpanded
+            ? reactEmojis
+                .map((em) => {
+                  const users = Array.isArray(reacts[em]) ? reacts[em] : [];
+                  const active = users.includes(me.id);
+                  return `
+                    <button class="react-btn ${active ? 'active' : ''}" data-action="react-feed" data-feed-id="${esc(item.id)}" data-emoji="${em}">
+                      ${em}
+                    </button>
+                  `;
+                })
+                .join('')
+            : `${activeReacts}<button type="button" class="chat-react-plus" data-action="toggle-react-picker" data-feed-id="${esc(item.id)}" title="React">+</button>`;
 
           const isPlainChat = item.kind === 'chat';
           let missionPrompt = item.missionText || '';
@@ -1180,17 +1208,14 @@ function renderMissionsTab(me) {
             if (matched) missionPrompt = matched.text;
           }
 
-          const isCompactActivity =
-            item.kind === 'pill-proof' ||
-            item.kind === 'water-log' ||
-            item.kind === 'sport-log';
+          const isCompactActivity = item.kind === 'pill-proof';
 
           const badgeHtml = !isPlainChat
             ? isCompactActivity
-              ? `<span class="chat-mission-pill">${esc(item.missionEmoji || '✨')} ${esc(item.missionTitle || 'Activity')}</span>`
+              ? `<span class="chat-mission-pill">${esc(item.missionTitle || 'Check-in')}</span>`
               : `<div class="chat-mission-quote">
                    <div class="chat-mission-quote-title">
-                     ${esc(item.missionEmoji || '💌')} Mission: ${esc(item.missionTitle || 'Mission')}${item.slotLabel ? ` · ${esc(item.slotLabel)}` : ''}
+                     Moment · ${esc(item.missionTitle || 'Moment')}${item.slotLabel ? ` (${esc(item.slotLabel)})` : ''}
                    </div>
                    ${missionPrompt ? `<div class="chat-mission-quote-prompt">${esc(missionPrompt)}</div>` : ''}
                  </div>`
@@ -1202,7 +1227,7 @@ function renderMissionsTab(me) {
 
           const audioHtml = item.audioDataUrl
             ? `<div style="display:flex;flex-direction:column;gap:3px;">
-                 <div style="font-size:0.72rem;font-weight:800;opacity:0.9;">🎙️ Voice Note (${item.audioDuration || 1}s)</div>
+                 <div style="font-size:0.72rem;font-weight:700;opacity:0.9;">Voice Note (${item.audioDuration || 1}s)</div>
                  <audio class="voice-audio" controls src="${item.audioDataUrl}"></audio>
                </div>`
             : '';
@@ -1210,8 +1235,8 @@ function renderMissionsTab(me) {
           const gameHtml =
             typeof item.gameScore === 'number'
               ? `<div class="feed-game-badge">
-                   <span>🎮 Heart Catch</span>
-                   <span>🏆 ${item.gameScore} pts</span>
+                   <span>Flow Catch</span>
+                   <span>${item.gameScore} pts</span>
                  </div>`
               : '';
 
@@ -1221,7 +1246,7 @@ function renderMissionsTab(me) {
 
           return `
             <div class="chat-row ${isMine ? 'mine' : 'theirs'}">
-              <div class="chat-avatar" title="${esc(item.fromName)}">${esc(item.fromAvatar || '🧑')}</div>
+              <div class="monogram-circle sm" title="${esc(item.fromName)}">${esc(getInitial(item.fromName))}</div>
               <div class="chat-bubble">
                 ${badgeHtml}
                 ${photoHtml}
@@ -1230,37 +1255,31 @@ function renderMissionsTab(me) {
                 ${textHtml}
                 <div class="chat-meta">
                   <span>${isMine ? 'You' : esc(item.fromName)} · ${esc(item.time || '')}</span>
-                  ${
-                    typeof item.gameScore === 'number'
-                      ? `<button type="button" class="link-btn" style="padding:0;font-size:0.72rem;color:inherit;text-decoration:underline;" data-action="play-game-challenge">Beat it! 🎮</button>`
-                      : ''
-                  }
+                  <div class="reaction-row">${pickerHtml}</div>
                 </div>
-                <div class="reaction-row">${reactHtml}</div>
               </div>
             </div>
           `;
         })
         .join('')
     : `<div class="empty-state" style="margin:auto 0;">
-         <div style="font-size:2rem;margin-bottom:6px;">💬💕</div>
-         Start chatting with ${partner ? esc(partner.name) : 'your partner'}!<br/>
-         Pill proofs, selfies, voice notes, mini-game scores & messages all show up right here.
+         Start your shared space with ${partner ? esc(partner.name) : 'your partner'}.<br/>
+         Ritual photos, Moments, voice notes &amp; movement updates flow right here.
        </div>`;
 
   mainEl.innerHTML = `
     <div class="chat-layout">
       <div class="chat-topbar">
         <div class="partner-who" style="min-width:0;">
-          <div class="partner-avatar" style="width:36px;height:36px;font-size:1.15rem;">
-            ${partner ? esc(partner.avatar || '🧑') : '💑'}
+          <div class="monogram-circle" style="width:36px;height:36px;font-size:0.88rem;">
+            ${partner ? esc(getInitial(partner.name)) : 'T'}
           </div>
           <div style="min-width:0;">
             <div style="font-family:var(--font-display);font-size:0.98rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-              ${partner ? esc(partner.name) : 'Couple Chat'}
+              ${partner ? esc(partner.name) : 'Shared Chat'}
             </div>
-            <div style="font-size:0.72rem;font-weight:700;color:var(--ink-soft);">
-              ${syncStatus === 'firebase' ? '🟢 Live sync' : '💬 Missions & Chat'}
+            <div style="font-size:0.72rem;font-weight:600;color:var(--ink-muted);">
+              ${syncStatus === 'firebase' ? 'Live sync' : 'Moments & Chat'}
             </div>
           </div>
         </div>
@@ -3107,7 +3126,13 @@ document.addEventListener('click', async (e) => {
       handleStartMiniGame();
       break;
     case 'react-feed':
+      expandedReactFeedId = null;
       handleReactFeed(actionEl.dataset.feedId, actionEl.dataset.emoji);
+      break;
+    case 'toggle-react-picker':
+      expandedReactFeedId =
+        expandedReactFeedId === actionEl.dataset.feedId ? null : actionEl.dataset.feedId;
+      renderApp();
       break;
     case 'open-mission-stash':
       openMissionStashModal();

@@ -203,6 +203,7 @@ function migrateMember(m) {
 
   // Migrate legacy day.pills.morning/evening into day.doses
   const firstPillId = m.pillsConfig[0]?.id || 'pill_default';
+  const legacyCats = new Set(['sweet', 'silly', 'flirty', 'cozy']);
   for (const dk of Object.keys(m.days)) {
     const day = m.days[dk];
     if (!day.doses) day.doses = {};
@@ -219,6 +220,21 @@ function migrateMember(m) {
           ...day.pills.evening,
           pillName: m.pillsConfig[0]?.name || 'Daily Pill',
           pillType: m.pillsConfig[0]?.type || 'prescription'
+        };
+      }
+    }
+    // Auto-upgrade any unfinished legacy prompt (e.g. "Doctor's Orders Smile") to a fresh Moment
+    for (const doseKey of Object.keys(day.doses)) {
+      const rec = day.doses[doseKey];
+      if (rec?.mission && !rec.missionDone && legacyCats.has(rec.mission.category)) {
+        const fresh = DEFAULT_MISSIONS[Math.floor(Math.random() * DEFAULT_MISSIONS.length)];
+        rec.mission = {
+          id: fresh.id,
+          title: fresh.title,
+          text: fresh.text,
+          emoji: fresh.emoji,
+          category: fresh.category,
+          actionType: fresh.actionType || 'message'
         };
       }
     }

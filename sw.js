@@ -1,4 +1,4 @@
-const CACHE_NAME = 'team-healthy-v7';
+const CACHE_NAME = 'team-healthy-v8';
 const ASSETS = [
   './',
   './index.html',
