@@ -200,7 +200,40 @@ async function startSessionSync() {
 
 /* ---------- RENDER ROUTER ---------- */
 
+function applySunCycle() {
+  const shell = document.querySelector('.app-shell');
+  if (!shell) return;
+  const h = new Date().getHours();
+  shell.dataset.daypart = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+}
+
+function renderBloomingLotus(score) {
+  const pct = Math.min(100, Math.max(0, score));
+  const spread = pct / 100;
+  const l2 = `rotate(${(-34 * spread).toFixed(1)}deg) scale(${(0.58 + 0.42 * spread).toFixed(2)})`;
+  const r2 = `rotate(${(34 * spread).toFixed(1)}deg) scale(${(0.58 + 0.42 * spread).toFixed(2)})`;
+  const l1 = `rotate(${(-16 * spread).toFixed(1)}deg) scale(${(0.68 + 0.32 * spread).toFixed(2)})`;
+  const r1 = `rotate(${(16 * spread).toFixed(1)}deg) scale(${(0.68 + 0.32 * spread).toFixed(2)})`;
+  const c = `scale(${(0.75 + 0.25 * spread).toFixed(2)})`;
+
+  return `
+    <div class="lotus-wrap" title="Daily Flow: ${score} pts">
+      <svg class="lotus-svg" viewBox="0 0 120 96" fill="none" aria-hidden="true">
+        <circle cx="60" cy="54" r="38" fill="#D8F3DC" fill-opacity="0.5"/>
+        <path class="lotus-petal" style="transform:${l2};" d="M60 68 C42 58, 34 38, 44 24 C56 32, 62 48, 60 68 Z" fill="#95D5B2"/>
+        <path class="lotus-petal" style="transform:${r2};" d="M60 68 C78 58, 86 38, 76 24 C64 32, 58 48, 60 68 Z" fill="#95D5B2"/>
+        <path class="lotus-petal" style="transform:${l1};" d="M60 68 C46 56, 44 36, 52 22 C60 32, 62 48, 60 68 Z" fill="#52B788"/>
+        <path class="lotus-petal" style="transform:${r1};" d="M60 68 C74 56, 76 36, 68 22 C60 32, 58 48, 60 68 Z" fill="#52B788"/>
+        <path class="lotus-petal" style="transform:${c};" d="M60 68 C50 52, 52 30, 60 16 C68 30, 70 52, 60 68 Z" fill="#2D6A4F"/>
+        <circle cx="60" cy="68" r="5.5" fill="#F4D35E"/>
+      </svg>
+      <span class="lotus-score-pill">${score} flow</span>
+    </div>
+  `;
+}
+
 function renderApp() {
+  applySunCycle();
   const me = getMe();
   if (!session || !couple || !me) {
     topBarEl.classList.add('hidden');
@@ -807,24 +840,7 @@ function renderTodayTab(me) {
               Flow breakdown ›
             </button>
           </div>
-          <div class="flow-ring-wrap">
-            <div class="flow-ring-halo"></div>
-            <svg class="score-ring-svg" viewBox="0 0 92 92" style="width:96px;height:96px;">
-              <circle class="score-ring-bg" cx="46" cy="46" r="${radius}"></circle>
-              <circle
-                class="score-ring-fill"
-                cx="46"
-                cy="46"
-                r="${radius}"
-                stroke-dasharray="${circumference}"
-                stroke-dashoffset="${dashOffset}"
-              ></circle>
-            </svg>
-            <div class="score-ring-text">
-              <span class="score-num">${score}</span>
-              <span class="score-unit">flow</span>
-            </div>
-          </div>
+          ${renderBloomingLotus(score)}
         </div>
         <div class="mini-week-strip">${miniWeekHtml}</div>
       </section>
@@ -938,11 +954,15 @@ function renderWaterTab(me) {
             ${
               day.waterGlasses > 0
                 ? `<svg class="water-wave" viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
-                     <path d="M0 8 Q30 0 60 8 T120 8 T180 8 T240 8 L240 16 L0 16 Z" fill="#38BDF8"/>
+                     <path d="M0 8 Q30 0 60 8 T120 8 T180 8 T240 8 L240 16 L0 16 Z" fill="#48CAE4"/>
+                   </svg>
+                   <svg class="water-wave-b" viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
+                     <path d="M0 8 Q30 16 60 8 T120 8 T180 8 T240 8 L240 16 L0 16 Z" fill="#90E0EF"/>
                    </svg>`
                 : ''
             }
           </div>
+          <div class="pond-ripple-layer" id="pond-ripple-layer"></div>
           <div class="water-overlay-stat">
             <span class="water-pct">${pct}%</span>
             <span class="water-ml">${curVol} / ${goalVol}</span>
@@ -981,6 +1001,53 @@ function renderWaterTab(me) {
 }
 
 /* ---------- SPORT TAB ---------- */
+
+function renderMoveWaveSvg(weekDays) {
+  const mins = weekDays.map((d) =>
+    d.workouts.reduce((sum, w) => sum + (Number(w.minutes) || 0), 0)
+  );
+  const maxM = Math.max(45, ...mins);
+  const xs = [16, 62, 108, 154, 200, 246, 292];
+  const pts = mins.map((m, i) => ({
+    x: xs[i],
+    y: Math.round(56 - (m / maxM) * 42),
+    active: m > 0,
+    isToday: weekDays[i].isToday
+  }));
+
+  let lineD = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const cx = Math.round((pts[i].x + pts[i + 1].x) / 2);
+    lineD += ` C ${cx} ${pts[i].y}, ${cx} ${pts[i + 1].y}, ${pts[i + 1].x} ${pts[i + 1].y}`;
+  }
+  const areaD = `${lineD} L ${pts[pts.length - 1].x} 64 L ${pts[0].x} 64 Z`;
+  const dotsHtml = pts
+    .map((p) =>
+      p.active
+        ? `<circle cx="${p.x}" cy="${p.y}" r="${p.isToday ? 5 : 4}" fill="${p.isToday ? '#F4D35E' : '#B7E4C7'}" stroke="#163026" stroke-width="1.5"/>`
+        : `<circle cx="${p.x}" cy="${p.y}" r="2.2" fill="rgba(216,243,220,0.4)"/>`
+    )
+    .join('');
+
+  return `
+    <div class="move-wave-wrap">
+      <svg class="move-wave-svg" viewBox="0 0 308 66" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="moveWaveFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#95D5B2" stop-opacity="0.4"/>
+            <stop offset="100%" stop-color="#95D5B2" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="${areaD}" fill="url(#moveWaveFill)"/>
+        <path d="${lineD}" fill="none" stroke="#B7E4C7" stroke-width="2.4" stroke-linecap="round"/>
+        ${dotsHtml}
+      </svg>
+      <div class="move-wave-days">
+        ${weekDays.map((d) => `<span style="${d.isToday ? 'color:#F4D35E;font-weight:800;' : ''}">${d.label}</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
 
 function renderSportTab(me) {
   const summary = getWeeklySportSummary(me);
@@ -1087,9 +1154,10 @@ function renderSportTab(me) {
           </div>
           <button class="btn btn-mint btn-sm" data-action="open-log-sport">Log</button>
         </div>
-        <div class="progress-track" style="height:8px;margin-top:10px;">
+        <div class="progress-track" style="height:8px;margin-top:10px;background:rgba(255,255,255,0.16);">
           <div class="progress-fill mint" style="width:${goalPct}%;"></div>
         </div>
+        ${renderMoveWaveSvg(summary.weekDays)}
         <div class="sport-stats-row">
           <div class="sport-stat-box">
             <div class="sport-stat-val">${summary.totalSessions}</div>
@@ -1103,6 +1171,29 @@ function renderSportTab(me) {
             <div class="sport-stat-val">+${sportPts}</div>
             <div class="sport-stat-lbl">Daily Pts</div>
           </div>
+        </div>
+      </section>
+
+      <section class="card yoga-flow-card">
+        <div class="card-header" style="margin-bottom:4px;">
+          <div>
+            <h2 class="card-title" style="font-family:'Fraunces',Georgia,serif;font-size:1.1rem;">2-Minute Guided Yoga Flow</h2>
+            <div class="card-subtitle">Short pose sequences that auto-log as movement</div>
+          </div>
+        </div>
+        <div class="yoga-seq-row">
+          <button type="button" class="yoga-seq-btn" data-action="start-yoga-flow" data-seq="neck">
+            <span class="yoga-seq-name">Neck &amp; Shoulders</span>
+            <span class="yoga-seq-meta">2 min · Gentle</span>
+          </button>
+          <button type="button" class="yoga-seq-btn" data-action="start-yoga-flow" data-seq="sun">
+            <span class="yoga-seq-name">Morning Sun</span>
+            <span class="yoga-seq-meta">2 min · Energy</span>
+          </button>
+          <button type="button" class="yoga-seq-btn" data-action="start-yoga-flow" data-seq="unwind">
+            <span class="yoga-seq-name">Evening Unwind</span>
+            <span class="yoga-seq-meta">2 min · Calm</span>
+          </button>
         </div>
       </section>
 
@@ -1412,11 +1503,16 @@ function openModal(html) {
 }
 
 let breathTimer = null;
+let yogaInterval = null;
 
 function cleanupMissionTools() {
   if (breathTimer) {
     clearTimeout(breathTimer);
     breathTimer = null;
+  }
+  if (yogaInterval) {
+    clearInterval(yogaInterval);
+    yogaInterval = null;
   }
   if (activeRecorder) {
     activeRecorder.stop();
@@ -1426,6 +1522,133 @@ function cleanupMissionTools() {
     activeGame.stop();
     activeGame = null;
   }
+}
+
+const YOGA_SEQUENCES = {
+  neck: {
+    title: 'Neck & Shoulder Release',
+    poses: [
+      { name: 'Seated Neck Tilt', cue: 'Drop your right ear gently toward your shoulder, then switch halfway.', sec: 30 },
+      { name: 'Slow Shoulder Rolls', cue: 'Inhale shoulders up toward your ears, exhale rolling them back and down.', sec: 30 },
+      { name: 'Seated Cat-Cow', cue: 'Arch your chest forward on the inhale, round softly on the exhale.', sec: 30 },
+      { name: 'Overhead Side Stretch', cue: 'Reach tall and lean gently side to side, lengthening your ribs.', sec: 30 }
+    ]
+  },
+  sun: {
+    title: 'Morning Sun Flow',
+    poses: [
+      { name: 'Mountain & Deep Breath', cue: 'Stand tall, ground both feet, and sweep arms overhead with a full inhale.', sec: 30 },
+      { name: 'Standing Forward Fold', cue: 'Soften your knees, let your head hang heavy, and sway gently.', sec: 30 },
+      { name: 'Low Lunge Open', cue: 'Step one foot back, lift your heart, and breathe into your hips.', sec: 30 },
+      { name: 'Upward Salute', cue: 'Rise up tall, open your chest to the light, and smile.', sec: 30 }
+    ]
+  },
+  unwind: {
+    title: 'Evening Unwind',
+    poses: [
+      { name: 'Child’s Pose', cue: 'Sink your hips back, rest your forehead, and lengthen your exhale.', sec: 30 },
+      { name: 'Seated Gentle Twist', cue: 'Lengthen your spine and twist softly to each side.', sec: 30 },
+      { name: 'Butterfly Fold', cue: 'Bring soles of your feet together and fold forward effortlessly.', sec: 30 },
+      { name: 'Legs Up or Stillness', cue: 'Close your eyes and feel your whole body settle into rest.', sec: 30 }
+    ]
+  }
+};
+
+function openYogaFlowModal(seqId = 'neck') {
+  cleanupMissionTools();
+  const seq = YOGA_SEQUENCES[seqId] || YOGA_SEQUENCES.neck;
+  let poseIdx = 0;
+  let secLeft = seq.poses[0].sec;
+
+  const renderPose = () => {
+    const pose = seq.poses[poseIdx];
+    openModal(`
+      <div class="modal-header">
+        <div>
+          <div class="journal-eyebrow">Guided Yoga · ${poseIdx + 1} / ${seq.poses.length}</div>
+          <h3 class="modal-title" style="font-family:'Fraunces',Georgia,serif;">${esc(seq.title)}</h3>
+        </div>
+        <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="breath-modal-stage" style="padding-top:16px;">
+        <div class="yoga-timer-ring">
+          <div id="yoga-sec" style="font-family:var(--font-display);font-size:2rem;font-weight:800;line-height:1;">${secLeft}s</div>
+          <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;opacity:0.8;margin-top:3px;">breathe</div>
+        </div>
+        <div style="text-align:center;max-width:300px;">
+          <div style="font-family:'Fraunces',Georgia,serif;font-size:1.22rem;font-weight:600;color:var(--ink);">${esc(pose.name)}</div>
+          <p style="margin:6px 0 0;font-size:0.84rem;line-height:1.45;color:var(--ink-soft);font-weight:500;">${esc(pose.cue)}</p>
+        </div>
+        <div style="display:flex;gap:8px;width:100%;">
+          <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="btn-yoga-next">
+            ${poseIdx < seq.poses.length - 1 ? 'Next pose ›' : 'Finish & Log Yoga'}
+          </button>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('btn-yoga-next')?.addEventListener('click', advancePose);
+  };
+
+  const finishYoga = () => {
+    cleanupMissionTools();
+    const me = getMe();
+    const todayKey = getDateKey();
+    me.workouts.push({
+      id: `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dateKey: todayKey,
+      type: 'yoga',
+      minutes: 5,
+      note: seq.title,
+      timestamp: Date.now()
+    });
+    const weekSummary = getWeeklySportSummary(me);
+    const sportGoal = Math.max(1, me.weeklySportGoal || 4);
+    couple.missionFeed = [
+      {
+        id: `feed_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'sport-log',
+        fromId: me.id,
+        fromName: me.name,
+        fromAvatar: me.avatar || '🧑',
+        missionTitle: `Yoga · ${seq.title}`,
+        missionEmoji: '🧘',
+        proofType: 'message',
+        text: `${weekSummary.totalSessions}/${sportGoal} workouts this week`,
+        reactions: {},
+        dateKey: todayKey,
+        time: formatTimeNow(),
+        timestamp: Date.now()
+      },
+      ...(couple.missionFeed || [])
+    ].slice(0, 35);
+
+    playSportChime(me.soundEnabled);
+    launchConfetti(0.45);
+    closeModal();
+    commitAndRender();
+    showToast(`${seq.title} complete — Yoga logged!`);
+  };
+
+  const advancePose = () => {
+    if (poseIdx < seq.poses.length - 1) {
+      poseIdx += 1;
+      secLeft = seq.poses[poseIdx].sec;
+      renderPose();
+    } else {
+      finishYoga();
+    }
+  };
+
+  renderPose();
+  yogaInterval = setInterval(() => {
+    secLeft -= 1;
+    const secEl = document.getElementById('yoga-sec');
+    if (secEl) secEl.textContent = `${Math.max(0, secLeft)}s`;
+    if (secLeft <= 0) {
+      advancePose();
+    }
+  }, 1000);
 }
 
 function openBreathFlowModal() {
@@ -2692,6 +2915,17 @@ function handleAddWater(delta) {
     }
   }
   commitAndRender();
+  if (delta > 0 && currentTab === 'water') {
+    requestAnimationFrame(() => {
+      const layer = document.getElementById('pond-ripple-layer');
+      if (layer) {
+        const ring = document.createElement('div');
+        ring.className = 'pond-ripple-ring';
+        layer.appendChild(ring);
+        setTimeout(() => ring.remove(), 900);
+      }
+    });
+  }
 }
 
 function handleSetWater(count) {
@@ -2710,6 +2944,17 @@ function handleSetWater(count) {
     }
   }
   commitAndRender();
+  if (day.waterGlasses > prev && currentTab === 'water') {
+    requestAnimationFrame(() => {
+      const layer = document.getElementById('pond-ripple-layer');
+      if (layer) {
+        const ring = document.createElement('div');
+        ring.className = 'pond-ripple-ring';
+        layer.appendChild(ring);
+        setTimeout(() => ring.remove(), 900);
+      }
+    });
+  }
 }
 
 function handleSpinBonusMission() {
@@ -3065,6 +3310,9 @@ document.addEventListener('click', async (e) => {
   switch (action) {
     case 'open-breath-flow':
       openBreathFlowModal();
+      break;
+    case 'start-yoga-flow':
+      openYogaFlowModal(actionEl.dataset.seq || 'neck');
       break;
     case 'take-pill':
       handleTakePill(actionEl.dataset.dose);

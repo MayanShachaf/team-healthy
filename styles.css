@@ -3348,6 +3348,250 @@ button, input, select, textarea {
   color: #FFFFFF;
 }
 
+/* 1-5: Living Breeze, Sun Cycle, Blooming Lotus, Pond Ripples, Move Wave & Guided Yoga */
+.app-shell[data-daypart="morning"] {
+  background: linear-gradient(165deg, #E8F6EE 0%, #FAFBF4 48%, #E7F4F3 100%);
+}
+.app-shell[data-daypart="afternoon"] {
+  background: linear-gradient(165deg, #EEF6EC 0%, #FDFBF1 50%, #E9F4EF 100%);
+}
+.app-shell[data-daypart="evening"] {
+  background: linear-gradient(165deg, #E2EFEA 0%, #EFF5F2 50%, #E1ECEE 100%);
+}
+
+.breeze-leaf {
+  position: absolute;
+  bottom: 72px;
+  width: 78px;
+  height: 118px;
+  opacity: 0.52;
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+
+.breeze-left {
+  left: -12px;
+  animation: leafSwayA 9s ease-in-out infinite;
+}
+
+.breeze-right {
+  right: -12px;
+  bottom: 130px;
+  animation: leafSwayB 11.5s ease-in-out infinite;
+}
+
+@keyframes leafSwayA {
+  0%, 100% { transform: rotate(-3.5deg) translateY(0); }
+  50% { transform: rotate(4.5deg) translateY(-5px); }
+}
+
+@keyframes leafSwayB {
+  0%, 100% { transform: rotate(3.5deg) translateY(0); }
+  50% { transform: rotate(-4deg) translateY(-6px); }
+}
+
+.sun-mote {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: moteDrift 9.5s ease-in-out infinite;
+}
+
+.mote-1 {
+  width: 7px;
+  height: 7px;
+  left: 22%;
+  top: 46%;
+  background: rgba(244, 211, 94, 0.72);
+}
+
+.mote-2 {
+  width: 5px;
+  height: 5px;
+  left: 72%;
+  top: 32%;
+  background: rgba(116, 198, 157, 0.7);
+  animation-delay: 3.2s;
+}
+
+.mote-3 {
+  width: 6px;
+  height: 6px;
+  left: 54%;
+  top: 68%;
+  background: rgba(244, 211, 94, 0.55);
+  animation-delay: 6.1s;
+}
+
+@keyframes moteDrift {
+  0% { transform: translate(0, 14px) scale(0.75); opacity: 0; }
+  30% { opacity: 0.65; }
+  70% { opacity: 0.45; }
+  100% { transform: translate(20px, -48px) scale(1.1); opacity: 0; }
+}
+
+/* Blooming Lotus Progress on Flow Hero */
+.lotus-wrap {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.lotus-svg {
+  width: 104px;
+  height: 86px;
+  overflow: visible;
+}
+
+.lotus-petal {
+  transform-origin: 60px 68px;
+  transition: transform 0.75s var(--spring), opacity 0.45s ease;
+}
+
+.lotus-score-pill {
+  margin-top: -6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(45, 106, 79, 0.16);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--pink-dark);
+  box-shadow: 0 3px 8px rgba(27, 67, 50, 0.08);
+}
+
+/* Dual Counter-Flowing Water Waves + Tap Ripple */
+.water-wave-b {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  width: 200%;
+  height: 16px;
+  opacity: 0.48;
+  animation: waveSlideRev 5.4s linear infinite;
+  display: block;
+}
+
+@keyframes waveSlideRev {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+.pond-ripple-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pond-ripple-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  animation: pondRippleOut 0.85s ease-out forwards;
+}
+
+@keyframes pondRippleOut {
+  0% { transform: scale(0.35); opacity: 0.85; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+/* Organic Movement Wave inside Move Hero */
+.move-wave-wrap {
+  margin-top: 12px;
+  padding: 8px 4px 2px;
+}
+
+.move-wave-svg {
+  width: 100%;
+  height: 68px;
+  overflow: visible;
+  display: block;
+}
+
+.move-wave-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: rgba(216, 243, 220, 0.78);
+  margin-top: 4px;
+}
+
+/* 2-Minute Guided Yoga Flow Card & Modal */
+.yoga-flow-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(232, 245, 236, 0.82) 60%, rgba(254, 249, 236, 0.78) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+}
+
+.yoga-seq-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.yoga-seq-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 10px;
+  border-radius: 15px;
+  border: 1px solid rgba(45, 106, 79, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s var(--spring), border-color 0.16s ease;
+}
+
+.yoga-seq-btn:active {
+  transform: scale(0.95);
+}
+
+.yoga-seq-btn:hover {
+  border-color: var(--pink-mid);
+}
+
+.yoga-seq-name {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.yoga-seq-meta {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--pink);
+}
+
+.yoga-timer-ring {
+  width: 146px;
+  height: 146px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFF7CE 0%, #95D5B2 54%, #2D6A4F 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #163026;
+  box-shadow: 0 0 0 14px rgba(116, 198, 157, 0.18), 0 0 0 28px rgba(116, 198, 157, 0.08);
+  animation: miniBreathe 4.6s ease-in-out infinite;
+}
+
 .hidden {
   display: none !important;
 }
