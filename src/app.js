@@ -502,7 +502,7 @@ function renderPartnerSection(me, partner) {
     const missionsHtml = todayMissions.length
       ? todayMissions
           .map(({ label, time, done, mission, proof }) => {
-            const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.sweet;
+            const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.mindful;
             return `
               <div class="partner-mission-box">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
@@ -712,7 +712,7 @@ function renderTodayTab(me) {
 
     activeMissionsHtml = activeMissions
       .map(({ doseKey, label, mission }) => {
-        const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.sweet;
+        const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.mindful;
         return `
           <section class="mission-banner">
             <div class="mission-banner-top">
@@ -1265,8 +1265,8 @@ function renderMissionsTab(me) {
           </div>
         </div>
         <div class="chat-topbar-actions">
-          <button type="button" class="btn btn-pink btn-sm" data-action="spin-bonus-mission" title="Spin a mission">Mission</button>
-          <button type="button" class="btn btn-soft btn-sm" data-action="open-mission-stash" title="Manage mission stash">Stash</button>
+          <button type="button" class="btn btn-pink btn-sm" data-action="spin-bonus-mission" title="Open a Moment">Moment</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="open-mission-stash" title="Manage Moments stash">Stash</button>
         </div>
       </div>
 
@@ -1330,7 +1330,7 @@ function openMissionStashModal() {
 
   const missionListHtml = couple.sharedMissions
     .map((m) => {
-      const cat = MISSION_CATEGORIES[m.category] || MISSION_CATEGORIES.sweet;
+      const cat = MISSION_CATEGORIES[m.category] || MISSION_CATEGORIES.mindful;
       const act = ACTION_TYPES[m.actionType] || ACTION_TYPES.message;
       const enabled = m.enabled !== false;
       return `
@@ -1756,44 +1756,55 @@ function renderMissionComposerBody() {
 
   if (d.activeTab === 'photo') {
     return `
-      <div class="proof-composer-box">
+      <div class="proof-composer-box" style="margin-bottom:0;">
         ${
           d.photoDataUrl
             ? `<img src="${d.photoDataUrl}" alt="Preview" class="photo-preview-img" />
-               <div style="display:flex;gap:8px;margin-bottom:8px;">
-                 <label class="btn btn-soft btn-sm" style="flex:1;cursor:pointer;">
-                   📸 Retake / Pick Another
-                   <input type="file" accept="image/*" id="mission-photo-input" style="display:none;" />
-                 </label>
-               </div>`
+               <label class="btn btn-soft btn-sm btn-full" style="cursor:pointer;margin-bottom:8px;">
+                 Retake or choose another photo
+                 <input type="file" accept="image/*" id="mission-photo-input" style="display:none;" />
+               </label>`
             : `<label class="photo-drop-btn">
-                 <span style="font-size:1.8rem;">📸</span>
-                 <span>Take Selfie or Upload Photo / Screenshot</span>
-                 <span style="font-size:0.72rem;color:var(--ink-muted);">Compressed automatically for instant couple sync</span>
+                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--pink);">
+                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                   <circle cx="12" cy="13" r="3.5"/>
+                 </svg>
+                 <span>Snap or upload a photo</span>
+                 <span style="font-size:0.72rem;color:var(--ink-muted);">Compressed automatically for instant sync</span>
                  <input type="file" accept="image/*" id="mission-photo-input" style="display:none;" />
                </label>`
         }
-        <div class="field" style="margin-top:8px;">
-          <input type="text" id="mission-caption-input" value="${esc(d.text)}" placeholder="Add a cute caption (optional)..." maxlength="160" />
-        </div>
+        <textarea
+          id="mission-caption-input"
+          class="journal-textarea"
+          style="min-height:48px;margin-top:8px;"
+          placeholder="Add a note (optional)..."
+          maxlength="180"
+        >${esc(d.text)}</textarea>
       </div>
     `;
   }
 
   if (d.activeTab === 'voice') {
     return `
-      <div class="proof-composer-box">
+      <div class="proof-composer-box" style="margin-bottom:0;">
         <div class="voice-rec-wrap">
-          <button type="button" class="voice-rec-btn ${d.isRecording ? 'recording' : ''}" data-action="toggle-voice-record">
-            ${d.isRecording ? '⏹️' : '🎙️'}
+          <button type="button" class="voice-rec-btn ${d.isRecording ? 'recording' : ''}" data-action="toggle-voice-record" aria-label="Record voice note">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              ${
+                d.isRecording
+                  ? `<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>`
+                  : `<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/>`
+              }
+            </svg>
           </button>
-          <div style="font-family:var(--font-display);font-size:0.88rem;font-weight:700;color:${d.isRecording ? '#EF4444' : 'var(--ink-soft)'};" id="voice-status-text">
+          <div style="font-size:0.84rem;font-weight:600;color:${d.isRecording ? '#E11D48' : 'var(--ink-soft)'};" id="voice-status-text">
             ${
               d.isRecording
                 ? `Recording… ${d.recSeconds}s / 15s (Tap to stop)`
                 : d.audioDataUrl
-                ? `Voice note ready (${d.audioDuration}s)! Tap mic to re-record`
-                : 'Tap mic to record a voice note (up to 15s)'
+                ? `Voice note ready (${d.audioDuration}s) · tap to re-record`
+                : 'Tap to record a voice note (up to 15s)'
             }
           </div>
           ${
@@ -1802,60 +1813,61 @@ function renderMissionComposerBody() {
               : ''
           }
         </div>
-        <div class="field" style="margin-top:6px;">
-          <input type="text" id="mission-caption-input" value="${esc(d.text)}" placeholder="Add a quick note (optional)..." maxlength="160" />
-        </div>
+        <textarea
+          id="mission-caption-input"
+          class="journal-textarea"
+          style="min-height:42px;margin-top:6px;"
+          placeholder="Add a note (optional)..."
+          maxlength="160"
+        >${esc(d.text)}</textarea>
       </div>
     `;
   }
 
   if (d.activeTab === 'game') {
     return `
-      <div class="proof-composer-box">
+      <div class="proof-composer-box" style="margin-bottom:0;">
         <div class="game-hud">
-          <span>💖 Score: <strong id="game-score-val">${d.gameScore ?? 0}</strong></span>
-          <span>⏱️ <strong id="game-time-val">12s</strong></span>
+          <span>Score: <strong id="game-score-val">${d.gameScore ?? 0}</strong></span>
+          <span style="color:var(--pink);"><strong id="game-time-val">12s</strong></span>
         </div>
         <div class="game-arena" id="game-arena">
           <div class="game-start-overlay">
             ${
               typeof d.gameScore === 'number'
-                ? `<div style="font-size:1.7rem;">🏆</div>
-                   <div style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;">Awesome! You scored ${d.gameScore} pts!</div>
-                   <button type="button" class="btn btn-soft btn-sm" data-action="start-mini-game">Play Again 🎮</button>`
-                : `<div style="font-size:1.6rem;">💊💖🌟</div>
-                   <div style="font-size:0.82rem;font-weight:800;color:var(--ink-soft);">Tap popping pills (+1), hearts (+2) & stars (+3) in 12s!</div>
-                   <button type="button" class="btn btn-pink btn-sm" data-action="start-mini-game">Start 12s Game! 🎮</button>`
+                ? `<div style="font-family:'Fraunces',Georgia,serif;font-size:1.18rem;font-weight:600;color:var(--ink);">Scored ${d.gameScore} flow points</div>
+                   <button type="button" class="btn btn-soft btn-sm" data-action="start-mini-game">Play again</button>`
+                : `<div style="font-size:0.84rem;font-weight:600;color:var(--ink-soft);">Tap popping symbols in 12 seconds to set your flow score.</div>
+                   <button type="button" class="btn btn-pink btn-sm" data-action="start-mini-game">Start 12s Flow Game</button>`
             }
           </div>
         </div>
-        <div class="field" style="margin-top:8px;">
-          <input type="text" id="mission-caption-input" value="${esc(d.text)}" placeholder="Add a victory message (optional)..." maxlength="140" />
-        </div>
+        <textarea
+          id="mission-caption-input"
+          class="journal-textarea"
+          style="min-height:42px;margin-top:8px;"
+          placeholder="Add a note (optional)..."
+          maxlength="140"
+        >${esc(d.text)}</textarea>
       </div>
     `;
   }
 
-  // Default: 'message'
+  // Default: Calm Journal open note composer
   return `
-    <div class="proof-composer-box">
-      <div class="field">
-        <label>Write your reply right here 💌</label>
-        <textarea
-          id="mission-caption-input"
-          rows="3"
-          placeholder="Type your message, joke, compliment, or answer..."
-          maxlength="240"
-        >${esc(d.text)}</textarea>
-      </div>
-    </div>
+    <textarea
+      id="mission-caption-input"
+      class="journal-textarea"
+      placeholder="Write your thought..."
+      maxlength="280"
+    >${esc(d.text)}</textarea>
   `;
 }
 
 function openMissionModal({ mode, doseKey = null, mission, initialTab = null }) {
   cleanupMissionTools();
   const me = getMe();
-  const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.sweet;
+  const cat = MISSION_CATEGORIES[mission.category] || MISSION_CATEGORIES.mindful;
   const isPill = mode === 'pill';
   const day = ensureMemberDay(me);
   const existingRec = isPill ? day.doses?.[doseKey] : null;
@@ -1879,63 +1891,63 @@ function openMissionModal({ mode, doseKey = null, mission, initialTab = null }) 
     missionDraft.activeTab = initialTab;
   }
 
-  const tabsHtml = Object.values(ACTION_TYPES)
-    .map(
-      (t) => `
-      <button type="button" class="proof-tab ${missionDraft.activeTab === t.id ? 'active' : ''}" data-action="switch-proof-tab" data-proof-tab="${t.id}">
-        <span style="font-size:1.05rem;">${t.emoji}</span>
-        <span>${t.id === 'photo' ? 'Photo' : t.id === 'voice' ? 'Voice' : t.id === 'game' ? 'Game' : 'Message'}</span>
-      </button>
-    `
-    )
-    .join('');
+  const tab = missionDraft.activeTab;
 
   openModal(`
-    <div class="modal-header">
-      <h3 class="modal-title">${isPill ? '🎉 Dose Taken! Mission Unlocked' : '🎁 Couple Mission'}</h3>
-      <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
-    </div>
-    <div class="mission-modal-hero" style="padding-top:4px;">
-      <div style="display:flex;align-items:center;gap:12px;text-align:left;background:#FFF9FB;border:2px solid #FFD6E2;border-radius:18px;padding:12px;margin-bottom:12px;">
-        <div class="mission-banner-emoji" style="width:48px;height:48px;font-size:1.6rem;">${esc(mission.emoji || '💌')}</div>
-        <div style="flex:1;min-width:0;">
-          <span class="mission-tag" style="background:${cat.bg};color:${cat.color};margin-bottom:3px;">
-            ${cat.emoji} ${cat.label}
-          </span>
-          <h4 class="mission-modal-title" style="font-size:1.02rem;margin:0 0 2px;">${esc(mission.title)}</h4>
-          <p class="mission-modal-text" style="font-size:0.82rem;">${esc(mission.text)}</p>
-        </div>
+    <div class="journal-sheet">
+      <div class="journal-topbar">
+        <span class="journal-eyebrow">${esc(cat.label)} · Moment</span>
+        <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="journal-prompt-block">
+        <h3 class="journal-title">${esc(mission.title)}</h3>
+        <p class="journal-prompt-text">${esc(mission.text)}</p>
       </div>
 
       ${
         alreadyDone
-          ? `<div style="text-align:left;margin-bottom:12px;">
-               <div style="font-weight:800;color:var(--mint-dark);margin-bottom:8px;text-align:center;">Mission Sent & Completed! 🏆</div>
+          ? `<div style="display:flex;flex-direction:column;gap:10px;">
+               <div style="font-size:0.84rem;font-weight:700;color:var(--mint-dark);">Shared with your partner ✓</div>
                ${renderProofContent(existingRec?.proof, false)}
              </div>
-             <button class="btn btn-outline btn-full" data-action="close-modal">Close</button>`
+             <button class="btn btn-soft btn-full" data-action="close-modal">Close</button>`
           : `
-            <div class="proof-tabs">${tabsHtml}</div>
             ${renderMissionComposerBody()}
-            <div class="form-stack">
-              <button class="btn btn-pink btn-full" data-action="submit-mission-proof">
-                Send Inside App & Claim Points! 🎉
-              </button>
-              <div style="display:flex;gap:8px;">
-                <button class="btn btn-soft" style="flex:1" data-action="${isPill ? 'reroll-pill-mission-modal' : 'spin-bonus-mission'}" data-dose="${esc(doseKey || '')}">
-                  🎲 Reroll
+
+            <div class="journal-footer">
+              <div class="journal-bar-row">
+                <div class="journal-attach-group">
+                  <button type="button" class="journal-attach-btn ${tab === 'message' ? 'active' : ''}" data-action="switch-proof-tab" data-proof-tab="message" title="Write a note" aria-label="Write a note">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  </button>
+                  <button type="button" class="journal-attach-btn ${tab === 'photo' ? 'active' : ''}" data-action="switch-proof-tab" data-proof-tab="photo" title="Add photo" aria-label="Add photo">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                  </button>
+                  <button type="button" class="journal-attach-btn ${tab === 'voice' ? 'active' : ''}" data-action="switch-proof-tab" data-proof-tab="voice" title="Record voice note" aria-label="Record voice note">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                  </button>
+                  <button type="button" class="journal-attach-btn ${tab === 'game' ? 'active' : ''}" data-action="switch-proof-tab" data-proof-tab="game" title="Play Flow Game" aria-label="Play Flow Game">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13" r="0.8" fill="currentColor"/></svg>
+                  </button>
+                </div>
+                <button class="btn btn-pink btn-sm" style="padding:10px 22px;" data-action="submit-mission-proof">
+                  Share
                 </button>
-                <button class="btn btn-outline" style="flex:1" data-action="close-modal">
-                  Save for Later
+              </div>
+              <div class="journal-sub-links">
+                <button type="button" data-action="${isPill ? 'reroll-pill-mission-modal' : 'spin-bonus-mission'}" data-dose="${esc(doseKey || '')}">
+                  Swap prompt
                 </button>
+                <button type="button" data-action="close-modal">Save for later</button>
               </div>
             </div>
           `
       }
       ${
         isPill
-          ? `<button class="link-btn" style="margin-top:8px;color:var(--ink-muted);" data-action="undo-pill" data-dose="${esc(doseKey)}">
-               Oops, I didn’t take this dose yet (Undo)
+          ? `<button class="link-btn" style="color:var(--ink-muted);align-self:center;font-size:0.75rem;" data-action="undo-pill" data-dose="${esc(doseKey)}">
+               Undo ritual check-in
              </button>`
           : ''
       }
@@ -2065,10 +2077,10 @@ function openAddMissionModal() {
         <div class="field">
           <label>Vibe</label>
           <select name="category">
-            <option value="sweet">💌 Sweet</option>
-            <option value="silly">😜 Silly</option>
-            <option value="flirty">😘 Flirty</option>
-            <option value="cozy">💑 Together</option>
+            <option value="mindful">Mindful</option>
+            <option value="move">Move</option>
+            <option value="connect">Connect</option>
+            <option value="play">Play</option>
           </select>
         </div>
         <div class="field">
@@ -2183,13 +2195,13 @@ function openSettingsModal() {
       <div class="settings-section-title"><span>🎯 Health & Mission Goals</span></div>
 
       <div class="field">
-        <label>Preferred Mission Vibe</label>
+        <label>Preferred Moments Vibe</label>
         <select name="missionVibe">
-          <option value="all" ${me.missionVibe === 'all' ? 'selected' : ''}>✨ All Mix (Sweet, Silly, Flirty, Together)</option>
-          <option value="sweet" ${me.missionVibe === 'sweet' ? 'selected' : ''}>💌 Mostly Sweet</option>
-          <option value="silly" ${me.missionVibe === 'silly' ? 'selected' : ''}>😜 Mostly Silly & Fun</option>
-          <option value="flirty" ${me.missionVibe === 'flirty' ? 'selected' : ''}>😘 Mostly Flirty</option>
-          <option value="cozy" ${me.missionVibe === 'cozy' ? 'selected' : ''}>💑 Mostly Cozy Together</option>
+          <option value="all" ${me.missionVibe === 'all' ? 'selected' : ''}>All Mix (Mindful, Move, Connect, Play)</option>
+          <option value="mindful" ${me.missionVibe === 'mindful' ? 'selected' : ''}>Mindful &amp; Calm</option>
+          <option value="move" ${me.missionVibe === 'move' ? 'selected' : ''}>Move &amp; Flow</option>
+          <option value="connect" ${me.missionVibe === 'connect' ? 'selected' : ''}>Connect &amp; Share</option>
+          <option value="play" ${me.missionVibe === 'play' ? 'selected' : ''}>Play &amp; Energy</option>
         </select>
       </div>
 

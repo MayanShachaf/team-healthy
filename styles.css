@@ -3042,6 +3042,138 @@ button, input, select, textarea {
   color: rgba(216, 243, 220, 0.85);
 }
 
+/* Option 6: Calm Journal Sheet (Moments Modal) */
+.journal-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.journal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(45, 106, 79, 0.1);
+}
+
+.journal-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pink-mid);
+}
+
+.journal-prompt-block {
+  border-left: 2.5px solid var(--pink);
+  padding: 2px 0 2px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.journal-title {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.52rem;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.journal-prompt-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.journal-textarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 6px 2px;
+  border: none;
+  background: transparent;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  font-weight: 500;
+  color: var(--ink);
+  resize: none;
+  outline: none;
+}
+
+.journal-textarea::placeholder {
+  color: #8CA297;
+}
+
+.journal-footer {
+  padding-top: 12px;
+  border-top: 1px solid rgba(45, 106, 79, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journal-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.journal-attach-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.journal-attach-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: rgba(45, 106, 79, 0.08);
+  color: var(--pink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.16s var(--spring), background 0.16s ease, color 0.16s ease;
+}
+
+.journal-attach-btn:active {
+  transform: scale(0.9);
+}
+
+.journal-attach-btn.active {
+  background: var(--pink);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px var(--accent-glow);
+}
+
+.journal-sub-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.journal-sub-links button {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.journal-sub-links button:hover {
+  color: var(--pink);
+}
+
 .hidden {
   display: none !important;
 }

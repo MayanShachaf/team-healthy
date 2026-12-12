@@ -1,193 +1,193 @@
 export const MISSION_CATEGORIES = {
-  sweet: { label: 'Sweet', emoji: '💌', color: '#FF6B8B', bg: '#FFF0F4' },
-  silly: { label: 'Silly', emoji: '😜', color: '#F59E0B', bg: '#FFF8E6' },
-  flirty: { label: 'Flirty', emoji: '😘', color: '#9B72FF', bg: '#F4F0FF' },
-  cozy: { label: 'Together', emoji: '💑', color: '#2EC4B6', bg: '#EBFAF8' }
+  mindful: { label: 'Mindful', emoji: '🌿', color: '#2D6A4F', bg: 'rgba(64, 145, 108, 0.12)' },
+  move: { label: 'Move', emoji: '🧘', color: '#1D7874', bg: 'rgba(29, 120, 116, 0.12)' },
+  connect: { label: 'Connect', emoji: '☀️', color: '#4F772D', bg: 'rgba(112, 159, 67, 0.13)' },
+  play: { label: 'Play', emoji: '✨', color: '#B0790B', bg: 'rgba(233, 168, 37, 0.14)' }
 };
 
 export const ACTION_TYPES = {
-  message: { id: 'message', label: 'Message', emoji: '💬' },
-  photo: { id: 'photo', label: 'Photo / Screenshot', emoji: '📸' },
-  voice: { id: 'voice', label: 'Voice Note', emoji: '🎙️' },
-  game: { id: 'game', label: 'Mini-Game', emoji: '🎮' }
+  message: { id: 'message', label: 'Note', emoji: '💬' },
+  photo: { id: 'photo', label: 'Photo', emoji: '📸' },
+  voice: { id: 'voice', label: 'Voice', emoji: '🎙️' },
+  game: { id: 'game', label: 'Flow Game', emoji: '🎮' }
 };
 
 export const DEFAULT_MISSIONS = [
   {
     id: 'm1',
-    category: 'silly',
+    category: 'mindful',
     actionType: 'photo',
-    title: 'Pill-Pop Selfie!',
-    text: 'Snap a goofy selfie right here showing your best "I took my dose like a champ" face 🤳',
-    emoji: '🤳'
+    title: 'Notice Something Calm',
+    text: 'Capture a glimpse of natural light, a plant, or a quiet corner around you right now.',
+    emoji: '🌿'
   },
   {
     id: 'm2',
-    category: 'sweet',
-    actionType: 'voice',
-    title: '10-Second Voice Note',
-    text: 'Record a quick voice note telling your partner one thing you are looking forward to today 🎙️',
-    emoji: '🎙️'
+    category: 'mindful',
+    actionType: 'message',
+    title: 'One Small Joy Today',
+    text: 'Write down one simple thing that brought you a bit of peace or joy today.',
+    emoji: '☀️'
   },
   {
     id: 'm3',
-    category: 'sweet',
+    category: 'move',
     actionType: 'message',
-    title: '3 Little Things',
-    text: 'Write 3 things you love about us right here — bonus love if they are super specific 💕',
-    emoji: '💕'
+    title: '30-Second Shoulder Reset',
+    text: 'Roll your shoulders back, take three slow breaths, and share how your body feels.',
+    emoji: '🧘'
   },
   {
     id: 'm4',
-    category: 'silly',
+    category: 'play',
     actionType: 'game',
-    title: 'Heart Catch Challenge!',
-    text: 'Play the 12-second Heart Catch mini-game right here and send your high score to your partner 🎮💖',
-    emoji: '🎮'
+    title: '12-Second Flow Catch',
+    text: 'Play a quick round of Flow Catch and share your score with your partner.',
+    emoji: '✨'
   },
   {
     id: 'm5',
-    category: 'flirty',
-    actionType: 'photo',
-    title: 'Doctor’s Orders Smile',
-    text: 'Send your partner your cutest smile photo right here — strict medical prescription 😍',
-    emoji: '😍'
+    category: 'connect',
+    actionType: 'voice',
+    title: '10-Second Check-In',
+    text: 'Record a brief voice note sharing one thing you are looking forward to today.',
+    emoji: '🎙️'
   },
   {
     id: 'm6',
-    category: 'silly',
-    actionType: 'message',
-    title: 'Terrible Dad Joke',
-    text: 'Drop the corniest dad joke or pun you can think of. Bonus points if it makes them groan 😂',
-    emoji: '😂'
+    category: 'mindful',
+    actionType: 'photo',
+    title: 'Step Outside View',
+    text: 'Snap a photo of the sky, trees, or view outside your nearest window.',
+    emoji: '🍃'
   },
   {
     id: 'm7',
-    category: 'cozy',
+    category: 'move',
     actionType: 'message',
-    title: 'Mini Date Planner',
-    text: 'Pitch our next cozy date idea in one sentence right here 🍿✨',
-    emoji: '🍿'
+    title: 'Plan a Walk or Stretch',
+    text: 'Pick a time or place for your next walk, yoga flow, or workout this week.',
+    emoji: '🚶'
   },
   {
     id: 'm8',
-    category: 'flirty',
-    actionType: 'voice',
-    title: 'Sweet Whisper Note',
-    text: 'Record a quick 5-second voice note saying something sweet to make your partner smile 😘',
-    emoji: '😘'
+    category: 'connect',
+    actionType: 'message',
+    title: 'Appreciation Note',
+    text: 'Share one specific thing you appreciate about your partner or team today.',
+    emoji: '💚'
   },
   {
     id: 'm9',
-    category: 'sweet',
+    category: 'mindful',
     actionType: 'message',
-    title: 'Favorite Memory',
-    text: 'Write one random memory of us that always makes you smile 🥹',
-    emoji: '🥹'
+    title: 'Energy Check (1–10)',
+    text: 'Rate your energy from 1 to 10 and note one gentle habit that would lift it.',
+    emoji: '⚖️'
   },
   {
     id: 'm10',
-    category: 'silly',
+    category: 'play',
     actionType: 'photo',
-    title: 'POV Drama Photo',
-    text: 'Snap a photo or screenshot of whatever is right in front of you and add a dramatic caption 📸',
-    emoji: '📸'
+    title: 'Soundtrack of the Moment',
+    text: 'Share a screenshot of the song, podcast, or playlist giving you good energy.',
+    emoji: '🎵'
   },
   {
     id: 'm11',
-    category: 'cozy',
+    category: 'connect',
     actionType: 'message',
-    title: 'Next Meal Vote',
-    text: 'Decide what delicious food we should eat next time we hang out 🍕🍣',
-    emoji: '🍕'
+    title: 'Nourishing Meal Idea',
+    text: 'Suggest a fresh, delicious meal or snack you would love to make or share soon.',
+    emoji: '🥗'
   },
   {
     id: 'm12',
-    category: 'sweet',
-    actionType: 'message',
-    title: 'Vibe Heart Color',
-    text: 'Pick a heart color that matches your mood right now and explain why 💛💙💜',
-    emoji: '💛'
-  },
-  {
-    id: 'm13',
-    category: 'silly',
-    actionType: 'game',
-    title: 'Pill-Pop Reflex Dash!',
-    text: 'Beat a score of 10+ in the Heart & Pill Catch mini-game to prove your reflexes are unstoppable ⚡🎮',
-    emoji: '⚡'
-  },
-  {
-    id: 'm14',
-    category: 'flirty',
-    actionType: 'message',
-    title: 'Hug IOU Coupon',
-    text: 'Write an official IOU coupon for 2 extra-long surprise hugs next time we meet 🤗',
-    emoji: '🤗'
-  },
-  {
-    id: 'm15',
-    category: 'cozy',
+    category: 'mindful',
     actionType: 'photo',
-    title: 'Screenshot of Your Vibe',
-    text: 'Upload a screenshot of the song you are listening to, your wallpaper, or a funny meme 📱✨',
-    emoji: '📱'
-  },
-  {
-    id: 'm16',
-    category: 'sweet',
-    actionType: 'message',
-    title: 'Mood Forecast',
-    text: 'Rate your day 1–10 and write one tiny thing that would make it a 10/10 🌤️',
-    emoji: '🌤️'
-  },
-  {
-    id: 'm17',
-    category: 'flirty',
-    actionType: 'message',
-    title: 'Compliment Drop',
-    text: 'Send an unexpected compliment right here to make your partner blush 🌸',
-    emoji: '🌸'
-  },
-  {
-    id: 'm18',
-    category: 'cozy',
-    actionType: 'message',
-    title: 'Psychic Guess',
-    text: 'Type your best guess of what your partner is doing right this second — if you nail it, you win a treat! 🔮',
-    emoji: '🔮'
-  },
-  {
-    id: 'm19',
-    category: 'sweet',
-    actionType: 'voice',
-    title: 'Cute Nickname Drop',
-    text: 'Record a voice note inventing a brand-new ridiculously cute nickname for your partner 🧸',
-    emoji: '🧸'
-  },
-  {
-    id: 'm20',
-    category: 'silly',
-    actionType: 'photo',
-    title: 'Hydrated Champ Proof',
-    text: 'Take a photo of your water glass or bottle — hydrated & healthy proof! 💧👑',
+    title: 'Hydration Snapshot',
+    text: 'Take a quick photo of your water glass, bottle, or cup of tea.',
     emoji: '💧'
   },
   {
-    id: 'm21',
-    category: 'cozy',
+    id: 'm13',
+    category: 'move',
     actionType: 'message',
-    title: 'Weekend Wishlist',
-    text: 'Write one relaxing thing and one fun thing we should do together soon 🛋️🎡',
-    emoji: '🎡'
+    title: 'Posture & Breath Pause',
+    text: 'Sit tall, soften your jaw, exhale fully, and drop a quick word for how you feel.',
+    emoji: '🌬️'
+  },
+  {
+    id: 'm14',
+    category: 'connect',
+    actionType: 'voice',
+    title: 'Favorite Moment Audio',
+    text: 'Send a short voice note recounting the best moment of your day so far.',
+    emoji: '🎧'
+  },
+  {
+    id: 'm15',
+    category: 'play',
+    actionType: 'game',
+    title: 'Reflex Flow Sprint',
+    text: 'Beat a score of 10+ in the 12-second Flow Catch game and post your result.',
+    emoji: '⚡'
+  },
+  {
+    id: 'm16',
+    category: 'mindful',
+    actionType: 'message',
+    title: 'Evening Unwind Wish',
+    text: 'Write one screen-free thing that will help you rest well tonight.',
+    emoji: '🌙'
+  },
+  {
+    id: 'm17',
+    category: 'connect',
+    actionType: 'message',
+    title: 'Shared Weekend Plan',
+    text: 'Suggest one restorative activity and one fun outing to do together soon.',
+    emoji: '🌲'
+  },
+  {
+    id: 'm18',
+    category: 'play',
+    actionType: 'message',
+    title: 'Lighten the Day',
+    text: 'Share a clean joke, fun fact, or tiny story that made you smile recently.',
+    emoji: '😄'
+  },
+  {
+    id: 'm19',
+    category: 'move',
+    actionType: 'photo',
+    title: 'Movement Space Check',
+    text: 'Share a photo of your walking shoes, yoga mat, gym bag, or favorite park.',
+    emoji: '👟'
+  },
+  {
+    id: 'm20',
+    category: 'mindful',
+    actionType: 'message',
+    title: 'Intention for the Hours Ahead',
+    text: 'Choose one word to guide the rest of your day (e.g., calm, steady, curious).',
+    emoji: '🧭'
+  },
+  {
+    id: 'm21',
+    category: 'connect',
+    actionType: 'message',
+    title: 'Kind Encouragement',
+    text: 'Leave a supportive line your partner can come back to whenever they need a boost.',
+    emoji: '🤝'
   },
   {
     id: 'm22',
-    category: 'flirty',
+    category: 'play',
     actionType: 'message',
-    title: 'Secret Emoji Code',
-    text: 'Send 3 emojis describing how much you miss your partner — they have to decode them! 💬💘',
-    emoji: '💘'
+    title: 'Three-Emoji Mood',
+    text: 'Describe your current flow in exactly three emojis — let your partner guess why.',
+    emoji: '🎨'
   }
 ];
 

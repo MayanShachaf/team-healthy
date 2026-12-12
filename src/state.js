@@ -234,13 +234,25 @@ export function normalizeCoupleDoc(doc) {
   for (const id of Object.keys(members)) {
     migrateMember(members[id]);
   }
+  // Migrate legacy missions (sweet/silly/flirty/cozy) to the new team-healthy Moments catalog while keeping custom entries
+  const hasLegacyDefaults =
+    Array.isArray(doc.sharedMissions) &&
+    doc.sharedMissions.some((m) => !m.custom && ['sweet', 'silly', 'flirty', 'cozy'].includes(m.category));
+  const customOnly = Array.isArray(doc.sharedMissions)
+    ? doc.sharedMissions.filter((m) => m.custom)
+    : [];
+  const freshMissions = [
+    ...customOnly,
+    ...DEFAULT_MISSIONS.map((m) => ({ ...m, enabled: true, custom: false }))
+  ];
+
   return {
     ...doc,
     members,
     sharedMissions:
-      Array.isArray(doc.sharedMissions) && doc.sharedMissions.length
+      Array.isArray(doc.sharedMissions) && doc.sharedMissions.length && !hasLegacyDefaults
         ? doc.sharedMissions
-        : DEFAULT_MISSIONS.map((m) => ({ ...m, enabled: true, custom: false })),
+        : freshMissions,
     recentMissionIds: Array.isArray(doc.recentMissionIds) ? doc.recentMissionIds : [],
     missionFeed: Array.isArray(doc.missionFeed) ? doc.missionFeed : [],
     cheers: Array.isArray(doc.cheers) ? doc.cheers : []
