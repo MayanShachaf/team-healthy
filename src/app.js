@@ -1177,22 +1177,22 @@ function renderSportTab(me) {
       <section class="card yoga-flow-card">
         <div class="card-header" style="margin-bottom:4px;">
           <div>
-            <h2 class="card-title" style="font-family:'Fraunces',Georgia,serif;font-size:1.1rem;">2-Minute Guided Yoga Flow</h2>
-            <div class="card-subtitle">Short pose sequences that auto-log as movement</div>
+            <h2 class="card-title" style="font-family:'Fraunces',Georgia,serif;font-size:1.1rem;">Guided Yoga Video Flows</h2>
+            <div class="card-subtitle">Real certified instructor demos that auto-log as movement</div>
           </div>
         </div>
         <div class="yoga-seq-row">
           <button type="button" class="yoga-seq-btn" data-action="start-yoga-flow" data-seq="neck">
             <span class="yoga-seq-name">Neck &amp; Shoulders</span>
-            <span class="yoga-seq-meta">2 min · Gentle</span>
+            <span class="yoga-seq-meta">▷ 10 min · Gentle</span>
           </button>
           <button type="button" class="yoga-seq-btn" data-action="start-yoga-flow" data-seq="sun">
             <span class="yoga-seq-name">Morning Sun</span>
-            <span class="yoga-seq-meta">2 min · Energy</span>
+            <span class="yoga-seq-meta">▷ 5 min · Energy</span>
           </button>
           <button type="button" class="yoga-seq-btn" data-action="start-yoga-flow" data-seq="unwind">
             <span class="yoga-seq-name">Evening Unwind</span>
-            <span class="yoga-seq-meta">2 min · Calm</span>
+            <span class="yoga-seq-meta">▷ 7 min · Calm</span>
           </button>
         </div>
       </section>
@@ -1527,29 +1527,74 @@ function cleanupMissionTools() {
 const YOGA_SEQUENCES = {
   neck: {
     title: 'Neck & Shoulder Release',
+    instructor: 'Yoga With Adriene · Certified E-RYT 500',
+    minutes: 10,
+    videoId: 'X3-gKPNyrTA',
     poses: [
-      { name: 'Seated Neck Tilt', cue: 'Drop your right ear gently toward your shoulder, then switch halfway.', sec: 30 },
-      { name: 'Slow Shoulder Rolls', cue: 'Inhale shoulders up toward your ears, exhale rolling them back and down.', sec: 30 },
-      { name: 'Seated Cat-Cow', cue: 'Arch your chest forward on the inhale, round softly on the exhale.', sec: 30 },
-      { name: 'Overhead Side Stretch', cue: 'Reach tall and lean gently side to side, lengthening your ribs.', sec: 30 }
+      {
+        name: 'Easy Seat & Breath',
+        safety: 'Sit on a folded blanket or chair if your hips feel tight so your lower back stays tall and unstrained.'
+      },
+      {
+        name: 'Ear-to-Shoulder Release',
+        safety: 'Let gravity gently lengthen the side of your neck — never pull down on your head or roll backward in full circles.'
+      },
+      {
+        name: 'Shoulder Blade Rolls',
+        safety: 'Keep your jaw relaxed and elbows soft; shrink the circle size immediately if you feel any pinching.'
+      },
+      {
+        name: 'Chest & Upper-Back Opener',
+        safety: 'Lift gently through your sternum while keeping your front ribs soft so you do not compress your lower back.'
+      }
     ]
   },
   sun: {
     title: 'Morning Sun Flow',
+    instructor: 'Yoga With Adriene · Certified E-RYT 500',
+    minutes: 5,
+    videoId: '4C-gxOE0j7s',
     poses: [
-      { name: 'Mountain & Deep Breath', cue: 'Stand tall, ground both feet, and sweep arms overhead with a full inhale.', sec: 30 },
-      { name: 'Standing Forward Fold', cue: 'Soften your knees, let your head hang heavy, and sway gently.', sec: 30 },
-      { name: 'Low Lunge Open', cue: 'Step one foot back, lift your heart, and breathe into your hips.', sec: 30 },
-      { name: 'Upward Salute', cue: 'Rise up tall, open your chest to the light, and smile.', sec: 30 }
+      {
+        name: 'Child’s Pose Grounding',
+        safety: 'Place a pillow between calves and thighs or stack fists under your forehead if your knees or ankles feel tight.'
+      },
+      {
+        name: 'Gentle Cat-Cow Flow',
+        safety: 'Spread weight across your finger pads (not just wrist heels) and move smoothly within a pain-free spinal range.'
+      },
+      {
+        name: 'Soft-Knee Downward Dog',
+        safety: 'Keep a generous bend in your knees to lengthen your spine — never force your heels flat onto the floor.'
+      },
+      {
+        name: 'Ragdoll Forward Fold',
+        safety: 'Bend your knees deeply so your torso rests toward your thighs; never lock knees or bounce toward the mat.'
+      }
     ]
   },
   unwind: {
     title: 'Evening Unwind',
+    instructor: 'Yoga With Adriene · Certified E-RYT 500',
+    minutes: 7,
+    videoId: 'LI9upn4t9n8',
     poses: [
-      { name: 'Child’s Pose', cue: 'Sink your hips back, rest your forehead, and lengthen your exhale.', sec: 30 },
-      { name: 'Seated Gentle Twist', cue: 'Lengthen your spine and twist softly to each side.', sec: 30 },
-      { name: 'Butterfly Fold', cue: 'Bring soles of your feet together and fold forward effortlessly.', sec: 30 },
-      { name: 'Legs Up or Stillness', cue: 'Close your eyes and feel your whole body settle into rest.', sec: 30 }
+      {
+        name: 'Seated Shoulder Softening',
+        safety: 'Sit propped on a cushion or on the edge of your bed so your spine rests effortlessly upright without slouching.'
+      },
+      {
+        name: 'Supine Windshield Wipers',
+        safety: 'Lie on your back with feet wide and let knees sway slowly only as far as your hips and lower back feel supported.'
+      },
+      {
+        name: 'Knees-to-Chest Hug',
+        safety: 'Hold behind your thighs (instead of on top of your shins) if you have any knee sensitivity.'
+      },
+      {
+        name: 'Reclined Twist & Rest',
+        safety: 'Place a pillow under or between your knees in the twist so both shoulders can rest heavy and relaxed.'
+      }
     ]
   }
 };
@@ -1558,37 +1603,94 @@ function openYogaFlowModal(seqId = 'neck') {
   cleanupMissionTools();
   const seq = YOGA_SEQUENCES[seqId] || YOGA_SEQUENCES.neck;
   let poseIdx = 0;
-  let secLeft = seq.poses[0].sec;
+  let elapsedSec = 0;
 
-  const renderPose = () => {
-    const pose = seq.poses[poseIdx];
-    openModal(`
-      <div class="modal-header">
-        <div>
-          <div class="journal-eyebrow">Guided Yoga · ${poseIdx + 1} / ${seq.poses.length}</div>
-          <h3 class="modal-title" style="font-family:'Fraunces',Georgia,serif;">${esc(seq.title)}</h3>
-        </div>
-        <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
-      </div>
-      <div class="breath-modal-stage" style="padding-top:16px;">
-        <div class="yoga-timer-ring">
-          <div id="yoga-sec" style="font-family:var(--font-display);font-size:2rem;font-weight:800;line-height:1;">${secLeft}s</div>
-          <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;opacity:0.8;margin-top:3px;">breathe</div>
-        </div>
-        <div style="text-align:center;max-width:300px;">
-          <div style="font-family:'Fraunces',Georgia,serif;font-size:1.22rem;font-weight:600;color:var(--ink);">${esc(pose.name)}</div>
-          <p style="margin:6px 0 0;font-size:0.84rem;line-height:1.45;color:var(--ink-soft);font-weight:500;">${esc(pose.cue)}</p>
-        </div>
-        <div style="display:flex;gap:8px;width:100%;">
-          <button type="button" class="btn btn-soft btn-sm" style="flex:1;" id="btn-yoga-next">
-            ${poseIdx < seq.poses.length - 1 ? 'Next pose ›' : 'Finish & Log Yoga'}
-          </button>
-        </div>
-      </div>
-    `);
-
-    document.getElementById('btn-yoga-next')?.addEventListener('click', advancePose);
+  const formatClock = (totalSec) => {
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
   };
+
+  const updateSafetyCard = () => {
+    const pose = seq.poses[poseIdx];
+    const safetyTextEl = document.getElementById('yoga-safety-text');
+    const safetyPoseEl = document.getElementById('yoga-safety-pose');
+    if (safetyPoseEl) safetyPoseEl.textContent = pose.name;
+    if (safetyTextEl) safetyTextEl.textContent = pose.safety;
+    document.querySelectorAll('.yoga-pose-chip').forEach((chip, idx) => {
+      chip.classList.toggle('active', idx === poseIdx);
+    });
+  };
+
+  const poseChipsHtml = seq.poses
+    .map(
+      (p, idx) => `
+        <button type="button" class="yoga-pose-chip ${idx === 0 ? 'active' : ''}" data-pose-idx="${idx}">
+          ${idx + 1}. ${esc(p.name)}
+        </button>
+      `
+    )
+    .join('');
+
+  openModal(`
+    <div class="modal-header" style="align-items:flex-start;">
+      <div>
+        <div class="yoga-video-header-badges">
+          <span class="journal-eyebrow">${seq.minutes}-Min Guided Video</span>
+          <span class="yoga-instructor-pill">Real Instructor</span>
+        </div>
+        <h3 class="modal-title" style="font-family:'Fraunces',Georgia,serif;margin-top:2px;">${esc(seq.title)}</h3>
+        <div style="font-size:0.75rem;color:var(--ink-muted);font-weight:500;margin-top:2px;">${esc(seq.instructor)}</div>
+      </div>
+      <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+
+    <div class="yoga-video-modal-body">
+      <div class="yoga-video-frame">
+        <iframe
+          src="https://www.youtube.com/embed/${esc(seq.videoId)}?playsinline=1&rel=0&modestbranding=1"
+          title="${esc(seq.title)} — ${esc(seq.instructor)}"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+        ></iframe>
+      </div>
+
+      <div class="yoga-video-meta-bar">
+        <span>Follow at your own breath pace · <strong id="yoga-elapsed">0:00</strong></span>
+        <a
+          href="https://www.youtube.com/watch?v=${esc(seq.videoId)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="yoga-yt-ext-link"
+        >Open in YouTube ↗</a>
+      </div>
+
+      <div>
+        <div class="yoga-poses-label">Poses &amp; safety notes (tap to check form):</div>
+        <div class="yoga-pose-chips-row" id="yoga-pose-chips">${poseChipsHtml}</div>
+      </div>
+
+      <div class="yoga-safety-box">
+        <div class="yoga-safety-title">
+          <span>Joint Safety &amp; Modification ·</span>
+          <span id="yoga-safety-pose">${esc(seq.poses[0].name)}</span>
+        </div>
+        <p class="yoga-safety-desc" id="yoga-safety-text">${esc(seq.poses[0].safety)}</p>
+      </div>
+
+      <button type="button" class="btn btn-pink" style="width:100%;" id="btn-yoga-finish">
+        Complete &amp; Log Yoga (${seq.minutes} min)
+      </button>
+    </div>
+  `);
+
+  document.getElementById('yoga-pose-chips')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-pose-idx]');
+    if (!chip) return;
+    poseIdx = Number(chip.dataset.poseIdx) || 0;
+    updateSafetyCard();
+  });
 
   const finishYoga = () => {
     cleanupMissionTools();
@@ -1598,7 +1700,7 @@ function openYogaFlowModal(seqId = 'neck') {
       id: `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       dateKey: todayKey,
       type: 'yoga',
-      minutes: 5,
+      minutes: seq.minutes,
       note: seq.title,
       timestamp: Date.now()
     });
@@ -1627,27 +1729,15 @@ function openYogaFlowModal(seqId = 'neck') {
     launchConfetti(0.45);
     closeModal();
     commitAndRender();
-    showToast(`${seq.title} complete — Yoga logged!`);
+    showToast(`${seq.title} complete — ${seq.minutes}m Yoga logged!`);
   };
 
-  const advancePose = () => {
-    if (poseIdx < seq.poses.length - 1) {
-      poseIdx += 1;
-      secLeft = seq.poses[poseIdx].sec;
-      renderPose();
-    } else {
-      finishYoga();
-    }
-  };
+  document.getElementById('btn-yoga-finish')?.addEventListener('click', finishYoga);
 
-  renderPose();
   yogaInterval = setInterval(() => {
-    secLeft -= 1;
-    const secEl = document.getElementById('yoga-sec');
-    if (secEl) secEl.textContent = `${Math.max(0, secLeft)}s`;
-    if (secLeft <= 0) {
-      advancePose();
-    }
+    elapsedSec += 1;
+    const elapsedEl = document.getElementById('yoga-elapsed');
+    if (elapsedEl) elapsedEl.textContent = formatClock(elapsedSec);
   }, 1000);
 }
 
