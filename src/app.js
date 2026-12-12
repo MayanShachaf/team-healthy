@@ -698,37 +698,33 @@ function renderTodayTab(me) {
       })
       .join('');
 
-    const doseCardsHtml = scheduledDoses
+    const doseRowsHtml = scheduledDoses
       .map((dose) => {
         const rec = day.doses?.[dose.doseKey] || {};
         const taken = Boolean(rec.taken);
         const countdown = getCountdownText(dose.scheduledTime);
         return `
-          <div class="pill-card ${taken ? 'taken' : ''}">
-            <div class="pill-top">
-              <div style="display:flex;align-items:center;gap:6px;">
-                <div class="pill-emoji-badge">${taken ? '✓' : dose.emoji}</div>
-                ${
-                  rec.pillPhotoDataUrl
-                    ? `<img src="${rec.pillPhotoDataUrl}" alt="Pill proof" class="pill-proof-thumb" data-action="zoom-photo" data-src="${rec.pillPhotoDataUrl}" title="View pill photo proof" />`
-                    : ''
-                }
-              </div>
-              <span class="pill-time-chip">${esc(dose.scheduledTime)}</span>
-            </div>
-            <div>
-              <h3 class="pill-title">${esc(dose.pillName)}</h3>
-              <div class="pill-status ${taken ? 'done' : countdown.status}">
-                ${taken ? `Taken · ${esc(rec.time)}` : `${dose.dosage ? `${esc(dose.dosage)} · ` : ''}${countdown.text.replace(/ 🔔| ⏰/g, '')}`}
+          <div class="ritual-item ${taken ? 'taken' : ''}">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+              ${
+                rec.pillPhotoDataUrl
+                  ? `<img src="${rec.pillPhotoDataUrl}" alt="Pill proof" class="pill-proof-thumb" data-action="zoom-photo" data-src="${rec.pillPhotoDataUrl}" title="View pill photo proof" />`
+                  : `<div class="pill-emoji-badge">${taken ? '✓' : dose.emoji}</div>`
+              }
+              <div class="ritual-info">
+                <div class="ritual-title">${esc(dose.pillName)}</div>
+                <div class="ritual-meta">
+                  ${taken ? `Taken · ${esc(rec.time)}` : `${esc(dose.scheduledTime)}${dose.dosage ? ` · ${esc(dose.dosage)}` : ''} · ${countdown.text.replace(/ 🔔| ⏰/g, '')}`}
+                </div>
               </div>
             </div>
             ${
               taken
-                ? `<button class="btn btn-soft btn-sm btn-full" data-action="view-or-undo-pill" data-dose="${esc(dose.doseKey)}">
-                     ${rec.missionDone ? 'Mission Done' : 'View Mission'}
+                ? `<button class="btn btn-soft btn-sm" data-action="view-or-undo-pill" data-dose="${esc(dose.doseKey)}">
+                     ${rec.missionDone ? 'Done' : 'Mission'}
                    </button>`
-                : `<button class="btn btn-pink btn-sm btn-full" data-action="take-pill" data-dose="${esc(dose.doseKey)}">
-                     Log Dose
+                : `<button class="btn btn-pink btn-sm" data-action="take-pill" data-dose="${esc(dose.doseKey)}">
+                     Log
                    </button>`
             }
           </div>
@@ -739,10 +735,10 @@ function renderTodayTab(me) {
     pillsSectionHtml = `
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">Medications</h2>
-          <button class="link-btn" data-action="open-add-pill">Add</button>
+          <h2 class="card-title">Daily Rituals</h2>
+          <button class="link-btn" data-action="open-add-pill">+ Add</button>
         </div>
-        <div class="pill-grid">${doseCardsHtml}</div>
+        <div class="ritual-timeline">${doseRowsHtml}</div>
       </section>
     `;
   }
@@ -764,10 +760,20 @@ function renderTodayTab(me) {
 
   mainEl.innerHTML = `
     <div class="view-stack">
-      <section class="card score-hero">
-        <div class="score-hero-top">
-          <div class="score-ring-wrap">
-            <svg class="score-ring-svg" viewBox="0 0 92 92">
+      <!-- Artistic Living Flow Hero -->
+      <section class="flow-hero">
+        <div class="flow-hero-grid">
+          <div style="min-width:0;flex:1;">
+            <div class="flow-hero-kicker">Your Daily Flow</div>
+            <h2 class="flow-hero-title">${getScoreHeadline(score).replace(/ 🌟| 💪💕| ✨| 🌈|!/g, '')}</h2>
+            <p class="flow-hero-sub">${scoreSubText.replace(/ 🎉| 💧| 🏅/g, '')}</p>
+            <button class="score-breakdown-btn" data-action="open-score-breakdown">
+              Flow breakdown ›
+            </button>
+          </div>
+          <div class="flow-ring-wrap">
+            <div class="flow-ring-halo"></div>
+            <svg class="score-ring-svg" viewBox="0 0 92 92" style="width:96px;height:96px;">
               <circle class="score-ring-bg" cx="46" cy="46" r="${radius}"></circle>
               <circle
                 class="score-ring-fill"
@@ -780,64 +786,64 @@ function renderTodayTab(me) {
             </svg>
             <div class="score-ring-text">
               <span class="score-num">${score}</span>
-              <span class="score-unit">pts</span>
+              <span class="score-unit">flow</span>
             </div>
-          </div>
-          <div class="score-info">
-            <span class="score-badge">Daily Flow</span>
-            <h2 class="score-headline">${getScoreHeadline(score).replace(/ 🌟| 💪💕| ✨| 🌈/g, '')}</h2>
-            <p class="score-sub">${scoreSubText.replace(/ 🎉| 💧| 🏅/g, '')}</p>
-            <button class="score-breakdown-btn" data-action="open-score-breakdown">
-              Flow details ›
-            </button>
           </div>
         </div>
         <div class="mini-week-strip">${miniWeekHtml}</div>
       </section>
 
+      <!-- Interactive Guided Breath Flow -->
+      <button type="button" class="breath-card" data-action="open-breath-flow">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="breath-orb-mini" aria-hidden="true"></div>
+          <div>
+            <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#B7E4C7;">Mindful Moment</div>
+            <div style="font-family:'Fraunces',Georgia,serif;font-size:1.08rem;font-weight:600;color:#FFFFFF;">Take 3 calm breaths</div>
+          </div>
+        </div>
+        <span style="font-size:0.82rem;font-weight:700;color:#D8F3DC;background:rgba(255,255,255,0.14);padding:6px 12px;border-radius:999px;">Begin ›</span>
+      </button>
+
       ${cheerBannerHtml}
       ${reminderBannerHtml}
       ${scheduledDoses.length === 0 ? partnerHtml : ''}
       ${activeMissionsHtml}
-      ${pillsSectionHtml}
 
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">Water</h2>
-          <button class="link-btn" data-action="switch-tab" data-tab="water">Details ›</button>
-        </div>
-        <div class="quick-water-row">
-          <div class="water-mini-bar">
-            <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:600;">
-              <span>${day.waterGlasses} / ${waterGoal} glasses</span>
-              <span style="color:var(--sky);">${volumeLabel}</span>
-            </div>
-            <div class="progress-track">
+      <!-- Asymmetric Bento Dual Glance Row -->
+      <div class="bento-dual">
+        <div class="bento-tile water-tint">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="bento-label">Water</span>
+            <button class="link-btn" style="padding:0;font-size:0.75rem;" data-action="switch-tab" data-tab="water">Open ›</button>
+          </div>
+          <div>
+            <div class="bento-value">${day.waterGlasses}<span style="font-size:0.9rem;color:var(--ink-muted);font-weight:600;">/${waterGoal}</span></div>
+            <div class="bento-sub">${volumeLabel} today</div>
+            <div class="progress-track" style="height:7px;margin-top:8px;">
               <div class="progress-fill sky" style="width:${waterPct}%"></div>
             </div>
           </div>
-          <button class="btn btn-sky btn-sm" data-action="add-water" data-amount="1">+1 Glass</button>
+          <button class="btn btn-sky btn-sm btn-full" data-action="add-water" data-amount="1">+1 Glass</button>
         </div>
-      </section>
 
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">Activity</h2>
-          <button class="link-btn" data-action="switch-tab" data-tab="sport">Details ›</button>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div class="bento-tile move-tint">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="bento-label">Move</span>
+            <button class="link-btn" style="padding:0;font-size:0.75rem;" data-action="switch-tab" data-tab="sport">Open ›</button>
+          </div>
           <div>
-            <div style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;">
-              ${sportWeek.totalSessions} / ${sportGoal} workouts
-            </div>
-            <div style="font-size:0.78rem;font-weight:500;color:var(--ink-muted);margin-top:2px;">
-              ${sportWeek.totalMinutes} min this week
+            <div class="bento-value">${sportWeek.totalSessions}<span style="font-size:0.9rem;color:var(--ink-muted);font-weight:600;">/${sportGoal}</span></div>
+            <div class="bento-sub">${sportWeek.totalMinutes} min this week</div>
+            <div class="progress-track" style="height:7px;margin-top:8px;">
+              <div class="progress-fill mint" style="width:${Math.min(100, Math.round((sportWeek.totalSessions / sportGoal) * 100))}%"></div>
             </div>
           </div>
-          <button class="btn btn-mint btn-sm" data-action="open-log-sport">Log</button>
+          <button class="btn btn-mint btn-sm btn-full" data-action="open-log-sport">+ Log Move</button>
         </div>
-      </section>
+      </div>
 
+      ${pillsSectionHtml}
       ${scheduledDoses.length > 0 ? partnerHtml : ''}
     </div>
   `;
@@ -1346,7 +1352,13 @@ function openModal(html) {
   modalBackdrop.classList.remove('hidden');
 }
 
+let breathTimer = null;
+
 function cleanupMissionTools() {
+  if (breathTimer) {
+    clearTimeout(breathTimer);
+    breathTimer = null;
+  }
   if (activeRecorder) {
     activeRecorder.stop();
     activeRecorder = null;
@@ -1355,6 +1367,72 @@ function cleanupMissionTools() {
     activeGame.stop();
     activeGame = null;
   }
+}
+
+function openBreathFlowModal() {
+  cleanupMissionTools();
+  let cycle = 0;
+  const maxCycles = 3;
+
+  openModal(`
+    <div class="modal-header">
+      <h3 class="modal-title" style="font-family:'Fraunces',Georgia,serif;">Guided Breath Flow</h3>
+      <button class="icon-btn" data-action="close-modal" aria-label="Close">✕</button>
+    </div>
+    <div class="breath-modal-stage">
+      <div class="breath-orb-lg" id="breath-orb">Ready</div>
+      <div style="text-align:center;">
+        <div id="breath-subtitle" style="font-size:0.9rem;font-weight:600;color:var(--ink-soft);">
+          Follow the orb for 3 gentle cycles
+        </div>
+        <div id="breath-count" style="font-size:0.76rem;font-weight:700;color:var(--pink);margin-top:4px;">
+          0 / ${maxCycles} cycles
+        </div>
+      </div>
+      <button class="btn btn-soft btn-sm" data-action="close-modal">Done</button>
+    </div>
+  `);
+
+  const runPhase = (phase, label, durationMs, nextFn) => {
+    const orb = document.getElementById('breath-orb');
+    const sub = document.getElementById('breath-subtitle');
+    if (!orb || !sub) return;
+    orb.className = `breath-orb-lg ${phase}`;
+    orb.textContent = label;
+    sub.textContent =
+      phase === 'inhale'
+        ? 'Breathe in slowly through your nose…'
+        : phase === 'hold'
+        ? 'Softly hold and relax your shoulders…'
+        : 'Exhale gently and let go…';
+    breathTimer = setTimeout(nextFn, durationMs);
+  };
+
+  const nextCycle = () => {
+    const cnt = document.getElementById('breath-count');
+    if (!cnt) return;
+    if (cycle >= maxCycles) {
+      const orb = document.getElementById('breath-orb');
+      const sub = document.getElementById('breath-subtitle');
+      if (orb) {
+        orb.className = 'breath-orb-lg';
+        orb.textContent = 'Peace ✨';
+      }
+      if (sub) sub.textContent = 'Beautifully done — enjoy the rest of your flow.';
+      cnt.textContent = `${maxCycles} / ${maxCycles} cycles complete`;
+      launchConfetti(0.45);
+      return;
+    }
+    cycle += 1;
+    cnt.textContent = `Cycle ${cycle} of ${maxCycles}`;
+    runPhase('inhale', 'Inhale', 3800, () =>
+      runPhase('hold', 'Hold', 2200, () =>
+        runPhase('exhale', 'Exhale', 3800, nextCycle)
+      )
+    );
+  };
+
+  breathTimer = setTimeout(nextCycle, 400);
 }
 
 function closeModal() {
@@ -2864,6 +2942,9 @@ document.addEventListener('click', async (e) => {
   const action = actionEl.dataset.action;
 
   switch (action) {
+    case 'open-breath-flow':
+      openBreathFlowModal();
+      break;
     case 'take-pill':
       handleTakePill(actionEl.dataset.dose);
       break;

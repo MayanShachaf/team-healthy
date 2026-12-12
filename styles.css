@@ -2559,6 +2559,350 @@ button, input, select, textarea {
   transform: scale(0.88);
 }
 
+/* Artistic Flow Contour Lines behind all screens */
+.flow-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* Editorial serif accent for warmth & calm yoga vibe */
+.serif-accent {
+  font-family: 'Fraunces', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* Breathing / Energy Flow Hero */
+.flow-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px 18px 30px 18px;
+  padding: 20px 18px 16px;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(244, 211, 94, 0.24) 0%, transparent 48%),
+    radial-gradient(circle at 12% 92%, rgba(116, 198, 157, 0.34) 0%, transparent 56%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(226, 245, 233, 0.78) 100%);
+  backdrop-filter: saturate(170%) blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 14px 34px rgba(27, 67, 50, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.flow-hero-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.flow-hero-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pink);
+  margin-bottom: 4px;
+}
+
+.flow-hero-title {
+  margin: 0 0 4px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.52rem;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: #163026;
+}
+
+.flow-hero-sub {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.flow-ring-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+}
+
+.flow-ring-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px dashed rgba(64, 145, 108, 0.34);
+  animation: slowSpin 26s linear infinite;
+}
+
+@keyframes slowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Interactive Breathing Flow Pill Card */
+.breath-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px 16px 24px 16px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #163026 0%, #244F3E 62%, #2D6A4F 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  box-shadow: 0 12px 26px rgba(22, 48, 38, 0.18);
+  transition: transform 0.2s var(--spring);
+}
+
+.breath-card:active {
+  transform: scale(0.97);
+}
+
+.breath-orb-mini {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFF3B0 0%, #74C69D 65%, #2D6A4F 100%);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 6px rgba(116, 198, 157, 0.22);
+  animation: miniBreathe 4.6s ease-in-out infinite;
+}
+
+@keyframes miniBreathe {
+  0%, 100% { transform: scale(0.9); box-shadow: 0 0 0 4px rgba(116, 198, 157, 0.18); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 11px rgba(116, 198, 157, 0.26); }
+}
+
+.breath-modal-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 12px 16px;
+  gap: 18px;
+}
+
+.breath-orb-lg {
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFF7CE 0%, #95D5B2 52%, #2D6A4F 100%);
+  display: grid;
+  place-items: center;
+  color: #163026;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  box-shadow: 0 0 0 16px rgba(116, 198, 157, 0.18), 0 0 0 34px rgba(116, 198, 157, 0.08);
+  transition: transform 3.8s ease-in-out, box-shadow 3.8s ease-in-out;
+}
+
+.breath-orb-lg.inhale {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 24px rgba(116, 198, 157, 0.26), 0 0 0 48px rgba(244, 211, 94, 0.12);
+}
+
+.breath-orb-lg.hold {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 28px rgba(244, 211, 94, 0.22), 0 0 0 52px rgba(116, 198, 157, 0.1);
+}
+
+.breath-orb-lg.exhale {
+  transform: scale(0.86);
+  box-shadow: 0 0 0 8px rgba(116, 198, 157, 0.14), 0 0 0 18px rgba(116, 198, 157, 0.05);
+}
+
+/* Bento Dual Glance Row (Water + Move side-by-side) */
+.bento-dual {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+
+.bento-tile {
+  position: relative;
+  overflow: hidden;
+  padding: 15px 14px;
+  border-radius: 22px 14px 22px 14px;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bento-tile.water-tint {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(214, 243, 248, 0.72) 100%);
+  border-radius: 24px 14px 24px 14px;
+}
+
+.bento-tile.move-tint {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(220, 245, 226, 0.76) 100%);
+  border-radius: 14px 24px 14px 24px;
+}
+
+.bento-value {
+  font-family: var(--font-display);
+  font-size: 1.48rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.bento-label {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bento-sub {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* Flowing Botanical Ritual Timeline (Replaces Boxy Medication Grid) */
+.ritual-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 22px;
+}
+
+.ritual-timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(64, 145, 108, 0.35), rgba(64, 145, 108, 0.1));
+}
+
+.ritual-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 18px 13px 18px 13px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 14px rgba(27, 67, 50, 0.04);
+  transition: transform 0.18s var(--spring), background 0.2s ease;
+}
+
+.ritual-item:active {
+  transform: scale(0.98);
+}
+
+.ritual-item::before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2.5px solid rgba(64, 145, 108, 0.45);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.7);
+}
+
+.ritual-item.taken {
+  background: linear-gradient(135deg, rgba(216, 243, 220, 0.72), rgba(255, 255, 255, 0.8));
+  border-color: rgba(64, 145, 108, 0.26);
+}
+
+.ritual-item.taken::before {
+  background: #2D6A4F;
+  border-color: #2D6A4F;
+  box-shadow: 0 0 0 4px rgba(82, 183, 136, 0.28);
+}
+
+.ritual-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ritual-title {
+  font-family: var(--font-display);
+  font-size: 0.93rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ritual-meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.ritual-item.taken .ritual-meta {
+  color: var(--mint-dark);
+}
+
+/* Move Hero — Sculpted Deep Forest Card */
+.sport-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 92% 16%, rgba(116, 198, 157, 0.34) 0%, transparent 50%),
+    linear-gradient(135deg, #163026 0%, #244F3E 58%, #2D6A4F 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: 30px 18px 30px 18px !important;
+  box-shadow: 0 16px 34px rgba(22, 48, 38, 0.2) !important;
+}
+
+.sport-hero .score-badge {
+  background: rgba(255, 255, 255, 0.16);
+  color: #D8F3DC;
+}
+
+.sport-hero .score-headline {
+  color: #FFFFFF;
+}
+
+.sport-hero .sport-stat-box {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.sport-hero .sport-stat-val {
+  color: #FFFFFF;
+}
+
+.sport-hero .sport-stat-lbl {
+  color: rgba(216, 243, 220, 0.85);
+}
+
 .hidden {
   display: none !important;
 }
