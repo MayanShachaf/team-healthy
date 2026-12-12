@@ -229,6 +229,26 @@ function renderHeader(me) {
 
 /* ---------- ONBOARDING & PAIRING ---------- */
 
+function renderSharedSpaceCircles(leftChar = 'A', rightChar = 'J') {
+  return `
+    <div class="shared-space-wrap">
+      <span class="shared-space-label">Your Shared Space</span>
+      <div class="shared-circles">
+        <div class="shared-circle left" id="shared-initial-left">${esc(leftChar)}</div>
+        <div class="shared-circle right" id="shared-initial-right">${esc(rightChar)}</div>
+        <div class="shared-badge-mid" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="3.5"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.5a3.5 3.5 0 0 1 0 6.9"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderOnboarding() {
   const fbReady = isFirebaseConfigured();
   const avatarChips = AVATARS.slice(0, 8)
@@ -243,56 +263,73 @@ function renderOnboarding() {
 
   mainEl.innerHTML = `
     <div class="onboarding-wrap">
-      <div class="onboarding-hero">
-        <div class="brand-mark-wrap" aria-hidden="true">
-          <svg viewBox="0 0 64 64" fill="none">
-            <path d="M32 48 C22 41, 14 29, 18 16 C28 18, 34 27, 32 48 Z" fill="#FFFFFF"/>
-            <path d="M32 48 C42 41, 50 29, 46 16 C36 18, 30 27, 32 48 Z" fill="#D8F3DC"/>
-            <circle cx="32" cy="11" r="4.5" fill="#FFF3B0"/>
-          </svg>
-        </div>
-        <h2>team-healthy</h2>
-        <p>Move, hydrate, and thrive together — daily wellness & joyful flow built for two.</p>
+      <!-- Interlocking Dual-Arch Botanical Brand Wordmark -->
+      <div class="brand-wordmark-bar">
+        <svg class="brand-arch-svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 50 V28 C14 19, 21 13, 29 13 C37 13, 42 19, 42 28 C42 38, 36 46, 26 50 H14 Z"/>
+          <path d="M50 50 V28 C50 19, 43 13, 35 13 C27 13, 22 19, 22 28 C22 38, 28 46, 38 50 H50 Z"/>
+          <path d="M14 33 C22 34, 26 39, 28 47"/>
+          <path d="M50 33 C42 34, 38 39, 36 47"/>
+        </svg>
+        <span class="brand-wordmark-text">team-healthy</span>
+      </div>
+
+      <!-- Deep Forest Green Motto Card -->
+      <div class="motto-hero">
+        <h2>team-healthy — Grow healthier, together.</h2>
+        <p>Shared rituals, supplements &amp; daily habits for two.</p>
+        <svg class="motto-leaf-art" viewBox="0 0 140 140" fill="none" stroke="#E8F5EC" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M24 132 C34 86, 68 44, 128 24"/>
+          <path d="M44 92 C44 46, 82 22, 128 24 C126 70, 96 106, 44 92 Z"/>
+          <path d="M62 78 C78 64, 98 48, 122 32"/>
+        </svg>
       </div>
 
       <form class="card form-stack" id="form-onboarding">
+        ${renderSharedSpaceCircles('Y', '+')}
+
         <div class="field">
-          <label>Your Name / Nickname</label>
+          <label>Your Name</label>
           <input type="text" name="name" id="onboard-name" placeholder="e.g. Maya or Alex" maxlength="24" required />
         </div>
 
         <div class="field">
-          <label>Pick Your Avatar</label>
+          <label>Avatar</label>
           <div class="chip-row">${avatarChips}</div>
         </div>
 
         <div class="field">
-          <label>Do you take pills or vitamins?</label>
-          <div class="role-grid">
-            <button type="button" class="role-card ${onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="yes">
-              <div class="role-card-emoji">💊</div>
-              <div class="role-card-title">Yes, track pills</div>
-              <div class="role-card-sub">Add 1 or many pills/vitamins + unlock missions</div>
+          <label>Your Daily Focus</label>
+          <div class="role-stack">
+            <button type="button" class="role-radio-card ${onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="yes">
+              <div>
+                <div class="role-radio-title">Track Supplements</div>
+                <div class="role-radio-sub">Log daily vitamins, pills &amp; wellness habits</div>
+              </div>
+              <span class="role-radio-check" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
             </button>
-            <button type="button" class="role-card ${!onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="no">
-              <div class="role-card-emoji">💌</div>
-              <div class="role-card-title">No pills for me</div>
-              <div class="role-card-sub">Track water & sport + see partner’s missions</div>
+            <button type="button" class="role-radio-card ${!onboardingState.takesPills ? 'selected' : ''}" data-onboard-pills="no">
+              <div>
+                <div class="role-radio-title">Wellness Only</div>
+                <div class="role-radio-sub">Focus on movement, hydration &amp; partner flow</div>
+              </div>
+              <span class="role-radio-check" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
             </button>
-          </div>
-          <div style="font-size:0.72rem;color:var(--ink-muted);font-weight:700;margin-top:5px;">
-            You can add different pill types, vitamins, or turn pills on/off anytime in Settings!
           </div>
         </div>
 
         <div class="field">
-          <label>Connect as a Couple</label>
+          <label>Shared Space</label>
           <div class="couple-mode-tabs">
             <button type="button" class="couple-mode-tab ${onboardingState.mode === 'create' ? 'active' : ''}" data-onboard-mode="create">
-              ✨ Create Couple
+              Create Space
             </button>
             <button type="button" class="couple-mode-tab ${onboardingState.mode === 'join' ? 'active' : ''}" data-onboard-mode="join">
-              🔗 Join with Code
+              Join with Code
             </button>
           </div>
         </div>
@@ -300,7 +337,7 @@ function renderOnboarding() {
         ${
           onboardingState.mode === 'join'
             ? `<div class="field">
-                 <label>Partner’s 6-Character Couple Code</label>
+                 <label>Partner’s 6-Character Code</label>
                  <input
                    type="text"
                    name="joinCode"
@@ -311,17 +348,17 @@ function renderOnboarding() {
                    required
                  />
                </div>`
-            : `<div style="font-size:0.78rem;color:var(--ink-soft);font-weight:700;background:#FAF7FC;padding:10px 12px;border-radius:13px;">
-                 We’ll generate a private 6-character <strong>Couple Code</strong> & invite link for your partner to join from their phone!
+            : `<div style="font-size:0.78rem;color:var(--ink-soft);font-weight:500;background:var(--surface);padding:10px 12px;border-radius:13px;">
+                 We’ll generate a private 6-character code &amp; invite link so your partner can join your shared space.
                </div>`
         }
 
-        <button type="submit" class="btn btn-pink btn-full">
-          ${onboardingState.mode === 'join' ? 'Join Couple & Start 💕' : 'Create My Profile & Couple Code 🎉'}
+        <button type="submit" class="btn btn-lavender btn-full">
+          ${onboardingState.mode === 'join' ? 'Join Shared Space' : 'Create Shared Space'}
         </button>
 
         <button type="button" class="link-btn" style="text-align:center;" data-action="open-firebase-setup">
-          ${fbReady ? '🟢 Firebase Cloud Sync Connected (Edit)' : '☁️ Connect Firebase for Two-Phone Sync'}
+          ${fbReady ? 'Firebase Cloud Sync Connected (Edit)' : 'Connect Firebase for Two-Phone Sync'}
         </button>
       </form>
     </div>
@@ -1475,12 +1512,16 @@ function openCoupleModal() {
     })
     .join('');
 
+  const leftInit = (me.name || 'Y').trim()[0].toUpperCase();
+  const rightInit = partner ? (partner.name || 'P').trim()[0].toUpperCase() : '+';
+
   openModal(`
     <div class="modal-header">
-      <h3 class="modal-title">💑 Couple & Live Sync</h3>
+      <h3 class="modal-title">Your Shared Space</h3>
       <button class="icon-btn" data-action="close-modal">✕</button>
     </div>
     <div class="form-stack">
+      ${renderSharedSpaceCircles(leftInit, rightInit)}
       <div class="toggle-row">
         <div>
           <div class="toggle-title">
@@ -3037,6 +3078,14 @@ document.addEventListener('click', async (e) => {
     case 'close-modal':
       closeModal();
       break;
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'onboard-name') {
+    const ch = e.target.value.trim()[0];
+    const leftEl = document.getElementById('shared-initial-left');
+    if (leftEl) leftEl.textContent = ch ? ch.toUpperCase() : 'Y';
   }
 });
 

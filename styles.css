@@ -1597,102 +1597,217 @@ button, input, select, textarea {
   line-height: 1.48;
 }
 
-/* Onboarding Screen — Joyful Moss Glass Flow */
+/* Onboarding Screen — Brand Header, Deep Forest Motto, Shared Space & Clean Radio Cards */
 .onboarding-wrap {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 12px 2px 28px;
+  padding: 10px 2px 32px;
 }
 
-.onboarding-hero {
-  position: relative;
-  overflow: hidden;
-  text-align: center;
-  padding: 26px 18px 22px;
-  border-radius: 30px 22px 30px 22px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86), rgba(216, 243, 220, 0.72), rgba(255, 247, 224, 0.65));
-  backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  box-shadow: var(--shadow-card);
+.brand-wordmark-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 0 2px;
 }
 
-.brand-mark-wrap {
-  width: 68px;
-  height: 68px;
-  margin: 0 auto 12px;
-  border-radius: 22px 28px 22px 28px;
-  background: linear-gradient(135deg, var(--pink) 0%, #52B788 100%);
-  display: grid;
-  place-items: center;
-  box-shadow: 0 12px 26px rgba(45, 106, 79, 0.28);
-  animation: gentleFloat 3.8s ease-in-out infinite;
+.brand-arch-svg {
+  width: 34px;
+  height: 34px;
+  color: #1E3A2F;
+  flex-shrink: 0;
 }
 
-.brand-mark-wrap svg {
-  width: 36px;
-  height: 36px;
-}
-
-.onboarding-hero h2 {
-  margin: 0 0 6px;
+.brand-wordmark-text {
   font-family: var(--font-display);
-  font-size: 1.52rem;
+  font-size: 1.48rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: var(--ink);
+  color: #1E3A2F;
 }
 
-.onboarding-hero p {
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 500;
-  color: var(--ink-soft);
-  line-height: 1.45;
+.motto-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 22px;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #193429 0%, #1E3A2F 58%, #25483A 100%);
+  color: #FFFFFF;
+  box-shadow: 0 16px 34px rgba(25, 52, 41, 0.22);
 }
 
-.role-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.role-card {
-  padding: 14px 10px;
-  border-radius: 20px 14px 20px 14px;
-  border: 1.5px solid var(--border);
-  background: rgba(255, 255, 255, 0.68);
-  text-align: center;
-  cursor: pointer;
-  transition: transform 0.18s var(--spring), border-color 0.16s ease, background 0.16s ease;
-}
-
-.role-card:active {
-  transform: scale(0.95);
-}
-
-.role-card.selected {
-  border-color: var(--pink-mid);
-  background: var(--pink-soft);
-}
-
-.role-card-emoji {
-  font-size: 1.45rem;
-  margin-bottom: 5px;
-}
-
-.role-card-title {
+.motto-hero h2 {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 8px;
   font-family: var(--font-display);
-  font-size: 0.88rem;
+  font-size: 1.46rem;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.025em;
+  max-width: 82%;
+  color: #FFFFFF;
+}
+
+.motto-hero p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgba(232, 245, 236, 0.82);
+  max-width: 78%;
+}
+
+.motto-leaf-art {
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  width: 142px;
+  height: 142px;
+  opacity: 0.36;
+  pointer-events: none;
+  animation: gentleFloat 5s ease-in-out infinite;
+}
+
+/* Shared Space Overlapping Initial Circles */
+.shared-space-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+
+.shared-space-label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #1E3A2F;
+}
+
+.shared-circles {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 78px;
+}
+
+.shared-circle {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #F4EFE4;
+  border: 2px solid #D4C8B4;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: #1E3A2F;
+  box-shadow: 0 4px 12px rgba(30, 58, 47, 0.08);
+  transition: transform 0.25s var(--spring);
+}
+
+.shared-circle.left {
+  margin-right: -10px;
+  z-index: 1;
+}
+
+.shared-circle.right {
+  margin-left: -10px;
+  z-index: 2;
+  background: #F7F3EA;
+  box-shadow: -3px 0 0 #FFFFFF, 0 4px 12px rgba(30, 58, 47, 0.08);
+}
+
+.shared-badge-mid {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #F7F4EC;
+  border: 2px solid #FFFFFF;
+  color: #1E3A2F;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  box-shadow: 0 3px 8px rgba(30, 58, 47, 0.12);
+}
+
+/* Horizontal Radio Role Cards */
+.role-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.role-radio-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(45, 106, 79, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s var(--spring), border-color 0.16s ease, background 0.16s ease;
+}
+
+.role-radio-card:active {
+  transform: scale(0.98);
+}
+
+.role-radio-card.selected {
+  border-color: var(--pink);
+  background: rgba(216, 243, 220, 0.45);
+}
+
+.role-radio-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--ink);
+  line-height: 1.2;
 }
 
-.role-card-sub {
-  font-size: 0.72rem;
+.role-radio-sub {
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--ink-soft);
   margin-top: 3px;
+}
+
+.role-radio-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(45, 106, 79, 0.28);
+  background: #FFFFFF;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: transparent;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.2s var(--spring);
+}
+
+.role-radio-card.selected .role-radio-check {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: #FFFFFF;
+  transform: scale(1.06);
 }
 
 /* Segmented Controls */

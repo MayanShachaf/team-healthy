@@ -1,24 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2D6A4F"/>
-      <stop offset="55%" stop-color="#40916C"/>
-      <stop offset="100%" stop-color="#74C69D"/>
-    </linearGradient>
-    <linearGradient id="sun" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFF3B0"/>
-      <stop offset="100%" stop-color="#F4B942"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="124" fill="url(#bg)"/>
-  <!-- Subtle flowing rings -->
-  <circle cx="256" cy="256" r="172" fill="none" stroke="#FFFFFF" stroke-width="10" opacity="0.22"/>
-  <circle cx="256" cy="256" r="134" fill="none" stroke="#FFFFFF" stroke-width="6" opacity="0.16" stroke-dasharray="28 18"/>
-  <!-- Flowing dual-leaf emblem -->
-  <path d="M256 346 C206 312, 166 254, 184 186 C234 196, 266 242, 256 346 Z" fill="#FFFFFF" opacity="0.96"/>
-  <path d="M256 346 C306 312, 346 254, 328 186 C278 196, 246 242, 256 346 Z" fill="#D8F3DC" opacity="0.95"/>
-  <!-- Center sunlit droplet / head -->
-  <circle cx="256" cy="146" r="24" fill="url(#sun)"/>
-  <!-- Delicate stem line -->
-  <path d="M256 346 L256 382" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.9"/>
+  <rect width="512" height="512" rx="124" fill="#1E3A2F"/>
+  <!-- Minimalist interlocking dual-arch botanical emblem -->
+  <g fill="none" stroke="#EAF6EE" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left arch -->
+    <path d="M132 372 V226 C132 162, 180 124, 232 124 C284 124, 316 164, 316 226 C316 294, 276 346, 212 372 H132 Z"/>
+    <!-- Right interlocking arch -->
+    <path d="M380 372 V226 C380 162, 332 124, 280 124 C228 124, 196 164, 196 226 C196 294, 236 346, 300 372 H380 Z"/>
+    <!-- Inner flowing leaf curves -->
+    <path d="M132 256 C182 260, 212 296, 224 348"/>
+    <path d="M380 256 C330 260, 300 296, 288 348"/>
+  </g>
 </svg>
