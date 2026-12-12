@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pillpop-v13';
+const CACHE_NAME = 'team-healthy-v1';
 const ASSETS = [
   './',
   './index.html',

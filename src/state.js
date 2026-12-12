@@ -23,10 +23,10 @@ export const SPORTS = [
 ];
 
 export const THEMES = [
-  { id: 'blue', label: 'iOS Blue', primary: '#007AFF', dark: '#0066D6', soft: 'rgba(0, 122, 255, 0.1)' },
-  { id: 'coral', label: 'Rose', primary: '#FF2D55', dark: '#D7003A', soft: 'rgba(255, 45, 85, 0.1)' },
-  { id: 'mint', label: 'Green', primary: '#34C759', dark: '#248A3D', soft: 'rgba(52, 199, 89, 0.12)' },
-  { id: 'lavender', label: 'Indigo', primary: '#5856D6', dark: '#4240B8', soft: 'rgba(88, 86, 214, 0.1)' }
+  { id: 'moss', label: 'Moss', primary: '#2D6A4F', mid: '#40916C', dark: '#1B4332', soft: 'rgba(64, 145, 108, 0.14)', glow: 'rgba(82, 183, 136, 0.34)' },
+  { id: 'sage', label: 'Sage', primary: '#486B62', mid: '#6B9080', dark: '#2F4842', soft: 'rgba(107, 144, 128, 0.16)', glow: 'rgba(107, 144, 128, 0.32)' },
+  { id: 'matcha', label: 'Matcha', primary: '#4F772D', mid: '#709F43', dark: '#31572C', soft: 'rgba(112, 159, 67, 0.15)', glow: 'rgba(112, 159, 67, 0.32)' },
+  { id: 'lagoon', label: 'Lagoon', primary: '#1D7874', mid: '#38A3A5', dark: '#114B49', soft: 'rgba(56, 163, 165, 0.15)', glow: 'rgba(56, 163, 165, 0.32)' }
 ];
 
 export const AVATARS = ['👩', '🧑', '👨', '🐻', '🐰', '🌸', '⚡', '🦊', '🐱', '🐼', '🦋', '🌟'];
@@ -119,7 +119,7 @@ export function createMember({
   avatar = '🧑',
   takesPills = true,
   pillsConfig = null,
-  theme = 'coral'
+  theme = 'moss'
 }) {
   const defaultPills = takesPills
     ? pillsConfig || [
@@ -181,7 +181,7 @@ function migrateMember(m) {
   if (!m.waterUnit) m.waterUnit = 'ml';
   if (typeof m.weeklySportGoal !== 'number') m.weeklySportGoal = 4;
   if (typeof m.soundEnabled !== 'boolean') m.soundEnabled = true;
-  if (!m.theme) m.theme = 'coral';
+  if (!m.theme || ['blue', 'coral', 'mint', 'lavender', 'sunset'].includes(m.theme)) m.theme = 'moss';
   if (!m.missionVibe) m.missionVibe = 'all';
   if (typeof m.requirePillPhoto !== 'boolean') m.requirePillPhoto = true;
 

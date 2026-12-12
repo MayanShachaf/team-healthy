@@ -3,32 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#F2F2F7" />
+  <meta name="theme-color" content="#2D6A4F" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="PillPop" />
-  <title>PillPop — Daily Health & Couple Missions</title>
+  <meta name="apple-mobile-web-app-title" content="team-healthy" />
+  <title>team-healthy — Flow, Habits & Partner Wellness</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header -->
+    <!-- Living Botanical Ambient Backdrop -->
+    <div class="flow-bg" aria-hidden="true">
+      <div class="flow-orb orb-1"></div>
+      <div class="flow-orb orb-2"></div>
+      <div class="flow-orb orb-3"></div>
+    </div>
+
+    <!-- Top Frosted Glass Header -->
     <header class="top-bar" id="top-bar">
       <div class="brand-group">
         <div class="app-logo" id="header-avatar" aria-hidden="true">M</div>
         <div>
-          <h1 class="greeting" id="header-greeting">PillPop</h1>
+          <h1 class="greeting" id="header-greeting">team-healthy</h1>
           <div class="rank-line" id="header-rank">Level 1 · Wellness Rookie</div>
         </div>
       </div>
       <div class="top-actions">
-        <button class="couple-pill" id="btn-open-couple" title="Couple & Sync" aria-label="Couple & Sync">
+        <button class="couple-pill" id="btn-open-couple" title="Team & Live Sync" aria-label="Team & Live Sync">
           <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
             <circle cx="9" cy="7" r="4"/>
@@ -37,7 +44,7 @@
           </svg>
           <span class="sync-dot local" id="sync-dot"></span>
         </button>
-        <button class="streak-pill" id="btn-streak-info" title="Daily streak">
+        <button class="streak-pill" id="btn-streak-info" title="Daily flow streak">
           <svg class="sf-icon-sm" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12.8 2.4c.5 2.7-.6 4.7-2.2 6.4-1.3 1.4-2.1 2.7-2.1 4.4 0 1.9 1.5 3.4 3.5 3.4s3.5-1.5 3.5-3.4c0-1.1-.4-2.1-1.1-2.9 2.8 1.2 4.6 3.9 4.6 6.9 0 3.9-3.1 6.8-7 6.8s-7-2.9-7-6.8c0-3.4 2.1-6.5 4.4-9.1 1.4-1.6 2.7-3.4 3.4-5.7z"/>
           </svg>
@@ -57,13 +64,14 @@
       <!-- Views rendered dynamically by src/app.js -->
     </main>
 
-    <!-- Bottom Tab Bar -->
+    <!-- Floating Moss Glass Pill Navigation Bar -->
     <nav class="tab-bar" id="tab-bar" aria-label="Primary Navigation">
       <button class="tab-item active" data-tab="today">
         <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 21s-7-4.5-9-9.5C1.5 7.5 4.2 4 7.8 4c2 0 3.5 1.1 4.2 2.4C12.7 5.1 14.2 4 16.2 4 19.8 4 22.5 7.5 21 11.5c-2 5-9 9.5-9 9.5z"/>
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
         </svg>
-        <span class="tab-label">Summary</span>
+        <span class="tab-label">Flow</span>
       </button>
       <button class="tab-item" data-tab="water">
         <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -73,9 +81,12 @@
       </button>
       <button class="tab-item" data-tab="sport">
         <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          <circle cx="12" cy="5" r="2"/>
+          <path d="M5 10l4 1 3 3 3-3 4-1"/>
+          <path d="M12 14v3l-4 4"/>
+          <path d="M12 17l4 4"/>
         </svg>
-        <span class="tab-label">Activity</span>
+        <span class="tab-label">Move</span>
       </button>
       <button class="tab-item" data-tab="missions">
         <svg class="tab-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">

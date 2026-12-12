@@ -103,12 +103,14 @@ function getMe() {
   return couple.members?.[session.userId] || null;
 }
 
-function applyTheme(themeId = 'blue') {
+function applyTheme(themeId = 'moss') {
   const t = THEMES.find((x) => x.id === themeId) || THEMES[0];
   const root = document.documentElement;
   root.style.setProperty('--pink', t.primary);
+  root.style.setProperty('--pink-mid', t.mid || t.primary);
   root.style.setProperty('--pink-dark', t.dark);
   root.style.setProperty('--pink-soft', t.soft);
+  root.style.setProperty('--accent-glow', t.glow || 'rgba(82, 183, 136, 0.34)');
 }
 
 function showToast(msg) {
@@ -158,7 +160,7 @@ function getScoreHeadline(score) {
 
 async function startSessionSync() {
   if (!session) {
-    applyTheme('coral');
+    applyTheme('moss');
     renderApp();
     return;
   }
@@ -170,7 +172,7 @@ async function startSessionSync() {
     session = null;
     saveSession(null);
     couple = null;
-    applyTheme('coral');
+    applyTheme('moss');
     renderApp();
     return;
   }
@@ -201,7 +203,7 @@ function renderApp() {
   if (!session || !couple || !me) {
     topBarEl.classList.add('hidden');
     tabBarEl.classList.add('hidden');
-    applyTheme('coral');
+    applyTheme('moss');
     renderOnboarding();
     return;
   }
@@ -242,9 +244,15 @@ function renderOnboarding() {
   mainEl.innerHTML = `
     <div class="onboarding-wrap">
       <div class="onboarding-hero">
-        <div class="onboarding-hero-emoji">💊💕</div>
-        <h2>Welcome to PillPop!</h2>
-        <p>Track pills, vitamins, couple missions, water & weekly sports — built for any routine.</p>
+        <div class="brand-mark-wrap" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M32 48 C22 41, 14 29, 18 16 C28 18, 34 27, 32 48 Z" fill="#FFFFFF"/>
+            <path d="M32 48 C42 41, 50 29, 46 16 C36 18, 30 27, 32 48 Z" fill="#D8F3DC"/>
+            <circle cx="32" cy="11" r="4.5" fill="#FFF3B0"/>
+          </svg>
+        </div>
+        <h2>team-healthy</h2>
+        <p>Move, hydrate, and thrive together — daily wellness & joyful flow built for two.</p>
       </div>
 
       <form class="card form-stack" id="form-onboarding">
@@ -736,11 +744,11 @@ function renderTodayTab(me) {
             </div>
           </div>
           <div class="score-info">
-            <span class="score-badge">Daily Score</span>
+            <span class="score-badge">Daily Flow</span>
             <h2 class="score-headline">${getScoreHeadline(score).replace(/ 🌟| 💪💕| ✨| 🌈/g, '')}</h2>
             <p class="score-sub">${scoreSubText.replace(/ 🎉| 💧| 🏅/g, '')}</p>
             <button class="score-breakdown-btn" data-action="open-score-breakdown">
-              Details ›
+              Flow details ›
             </button>
           </div>
         </div>
@@ -2619,7 +2627,7 @@ function handleAddDemoPartner() {
     name: partnerTakesPills ? 'Alex' : 'Sam',
     avatar: partnerTakesPills ? '🧑' : '👩',
     takesPills: partnerTakesPills,
-    theme: partnerTakesPills ? 'mint' : 'coral'
+    theme: partnerTakesPills ? 'lagoon' : 'moss'
   });
   couple.members[demoPartner.id] = demoPartner;
   session = { userId: demoPartner.id, coupleCode: couple.code };
@@ -2636,16 +2644,16 @@ async function handleEnableNotifications() {
     return;
   }
   if (Notification.permission === 'granted') {
-    new Notification('💊 PillPop Test Alert!', {
-      body: `Hey ${me.name}! Time for your pill & a cute mission 💕`
+    new Notification('team-healthy Test Alert', {
+      body: `Hey ${me.name}! Time for your daily flow & a fun mission`
     });
     showToast('Test notification sent! 🔔');
     return;
   }
   const res = await Notification.requestPermission();
   if (res === 'granted') {
-    new Notification('💊 PillPop Reminders Active!', {
-      body: `We’ll remind ${me.name} on schedule 💕`
+    new Notification('team-healthy Reminders Active', {
+      body: `We’ll remind ${me.name} on schedule`
     });
     openSettingsModal();
     showToast('Notifications enabled! 🔔');
@@ -2674,7 +2682,7 @@ function checkPillReminders() {
       me.notifiedSlots[slotKey] = true;
       persistCouple();
       new Notification(`${dose.emoji} Time for ${dose.pillName}!`, {
-        body: `Hey ${me.name}, take your ${dose.pillName}, snap a quick photo of it & unlock your mission! 💊📸`
+        body: `Hey ${me.name}, take your ${dose.pillName}, snap a quick photo & unlock your mission in team-healthy!`
       });
     }
   }

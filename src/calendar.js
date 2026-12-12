@@ -40,9 +40,9 @@ export function downloadPillCalendar(member) {
   const name = member.name || 'Friend';
   const events = doses.map((dose, idx) =>
     makeEvent({
-      uid: `pillpop-${dose.doseKey}-${Date.now()}-${idx}`,
-      title: `${dose.emoji} ${dose.pillName}${dose.dosage ? ` (${dose.dosage})` : ''} — Take & Snap Photo!`,
-      description: `Hey ${name}! Reminder to take your ${dose.pillName}, snap a quick photo of it in PillPop, and unlock your fun couple mission! 💊📸`,
+      uid: `team-healthy-${dose.doseKey}-${Date.now()}-${idx}`,
+      title: `${dose.emoji} ${dose.pillName}${dose.dosage ? ` (${dose.dosage})` : ''} — Take & Snap Photo`,
+      description: `Hey ${name}! Time for your ${dose.pillName} — open team-healthy to snap a quick photo and unlock your daily mission.`,
       hhmm: dose.scheduledTime
     })
   );
@@ -50,7 +50,7 @@ export function downloadPillCalendar(member) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//PillPop//Daily Pill Reminder//EN',
+    'PRODID:-//team-healthy//Daily Wellness Reminder//EN',
     'CALSCALE:GREGORIAN',
     ...events,
     'END:VCALENDAR'
@@ -60,7 +60,7 @@ export function downloadPillCalendar(member) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `PillPop-${(member.name || 'Reminders').replace(/[^a-zA-Z0-9_-]/g, '')}.ics`;
+  a.download = `team-healthy-${(member.name || 'Reminders').replace(/[^a-zA-Z0-9_-]/g, '')}.ics`;
   document.body.appendChild(a);
   a.click();
   a.remove();
